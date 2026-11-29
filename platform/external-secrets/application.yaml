@@ -76,12 +76,14 @@ spec:
                     - port: 53
                       protocol: TCP
           certController:
+            # 14d (2026-11-15..2026-11-29): mem p95 74.4Mi, peak 93.1Mi -> 128Mi/192Mi; request = p95
+            # rounded up to 64Mi (32Mi floor), limit = max(1.5x request, 1.25x peak); CPU requests only.
             resources:
               requests:
                 cpu: 10m
-                memory: 64Mi
+                memory: 128Mi
               limits:
-                memory: 96Mi
+                memory: 192Mi
             networkPolicy:
               enabled: true
               egress:
