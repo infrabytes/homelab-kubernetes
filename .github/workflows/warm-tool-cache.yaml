@@ -59,7 +59,7 @@ jobs:
           version: 2026.11.14
           cache: false
           tool_versions: |
-            terragrunt 1.2.2
+            terragrunt 1.2.3
             opentofu 1.13.10
         env:
           MISE_GITHUB_TOKEN: ${{ github.token }}
