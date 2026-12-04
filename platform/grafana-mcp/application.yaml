@@ -39,26 +39,23 @@ spec:
             - asserts
             - rendering
 
+          # Chart builds --allowed-hosts; an extraArgs --allowed-hosts would win.
+          allowedHosts:
+            service: true
+            ingress: true
+            extra:
+              - grafana-mcp.icaninto.space  # HTTPRoute is outside the chart, its host isn't picked up
+
           extraArgs:
             - -t
             - streamable-http
             - --address
             - 0.0.0.0:8000
-            # Host validation defaults to loopback; the gateway forwards the public host.
-            # The alert-triage sandbox calls the Service directly, so its exact Host is
-            # allowlisted too (the middleware compares the header literally).
-            - --allowed-hosts
-            - grafana-mcp.icaninto.space,grafana-mcp.observability.svc.cluster.local:8000
             - --disable-api
             - --usage-stats=disabled
 
-          # HTTP probes would 403 under Host validation (kubelet sends the pod IP).
-          readinessProbe:
-            tcpSocket:
-              port: 8000
-          livenessProbe:
-            tcpSocket:
-              port: 8000
+          # No probe overrides: an override deep-merges with the 0.38.0 defaults into
+          # two handler types in one probe, which the API rejects.
 
           # New component (2026-10-18): initial estimate; re-measure after two weeks.
           resources:
