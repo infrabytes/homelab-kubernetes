@@ -12,7 +12,7 @@ locals {
     for key, node in var.nodes : key => concat(
       [
         templatefile("${path.module}/templates/node-config.yaml.tmpl", {
-          hostname       = node.hostname
+          hostname = node.hostname
           # Fall back to /dev/sda (the provider's generate default) so the
           # UnattendedInstallConfig selector is always set.
           install_disk   = node.install_disk == null || node.install_disk == "" ? "/dev/sda" : node.install_disk
