@@ -113,7 +113,29 @@
     validate_certs: "{{ pve_validate_certs | bool }}"
     api_timeout: 60
   delegate_to: localhost
+  register: graceful_stop
+  failed_when: false
   when: not ansible_check_mode
+
+# A wedged guest kernel (e.g. a hard NFS mount whose server pod moved) never completes the ACPI shutdown, so PVE times out; all pods are drained by now.
+- name: Force stop the Talos VM if the graceful stop hung
+  community.proxmox.proxmox_kvm:
+    api_host: "{{ pve_api_host.split(':')[0] }}"
+    api_port: "{{ pve_api_host.split(':')[1] }}"
+    api_user: "{{ pve_token_user }}"
+    api_token_id: "{{ pve_token_id }}"
+    api_token_secret: "{{ pve_token_secret }}"
+    node: "{{ pve_node }}"
+    vmid: "{{ pve_vmid }}"
+    state: stopped
+    force: true
+    timeout: 300
+    validate_certs: "{{ pve_validate_certs | bool }}"
+    api_timeout: 60
+  delegate_to: localhost
+  when:
+    - not ansible_check_mode
+    - graceful_stop is failed
 
 - name: Reboot the host
   ansible.builtin.reboot:
