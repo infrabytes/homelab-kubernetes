@@ -53,7 +53,7 @@ spec:
         # own download is named `tofu<version>`, which terragrunt never looks for.
         initConfig:
           enabled: true
-          image: alpine:3.24
+          image: alpine:3.25
           # The four binaries total 305MiB; the chart's 300Mi default evicts the pod
           # ("Usage of EmptyDir volume init-shared-path exceeds the limit 300Mi").
           sizeLimit: 512Mi
