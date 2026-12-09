@@ -16,7 +16,7 @@ terraform {
       # failed (0.12.0 left it SchedulingDisabled forever, #718). Pinned
       # exactly; Renovate skips pre-releases, so bump manually and go back
       # to a stable pin once 0.13.0 ships.
-      version = "0.13.0-alpha.3"
+      version = "0.13.0-beta.1"
     }
     local = {
       source  = "hashicorp/local"
