@@ -8,6 +8,7 @@
   ],
   "automergeType": "pr",
   "automergeStrategy": "squash",
+  "rebaseWhen": "behind-base-branch",
   "prHourlyLimit": 0,
   "prConcurrentLimit": 20,
   "ignorePaths": [
