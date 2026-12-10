@@ -4,7 +4,7 @@ terraform {
   required_providers {
     talos = {
       source  = "siderolabs/talos"
-      version = "0.13.0-alpha.3"
+      version = "0.13.0-beta.1"
     }
     local = {
       source  = "hashicorp/local"
