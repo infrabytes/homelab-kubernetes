@@ -26,7 +26,7 @@ jobs:
       # Not gruntwork-io/terragrunt-action: it forces a ~200 MB mise-tree GitHub-cache re-download per run.
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5
         with:
-          version: 2026.12.4
+          version: 2026.12.5
           cache: false
           tool_versions: |
             terragrunt 1.2.4
