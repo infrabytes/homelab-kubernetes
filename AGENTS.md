@@ -77,8 +77,12 @@ cd infra && terragrunt destroy --all # CAUTION: destroys everything
 # stale plan blocks apply: comment `atlantis plan` again before `atlantis apply`.
 # Atlantis plans and applies the *branch*, so a branch that predates another
 # merge to the same unit re-applies the old values and silently reverts it —
-# hence `execution_order_group`, and hence: rebase/re-plan a PR after anything
-# else in its unit merged (a stale apply of #228 reverted #227's argo-cd sizing).
+# hence `execution_order_group`, and hence: every project carries `undiverged`,
+# which refuses an apply whose plan predates another merge to main (a stale
+# apply of #228 reverted #227's argo-cd sizing; branch protection's up-to-date
+# rule cannot catch it because Atlantis applies before it merges). A bounced
+# apply self-heals: Renovate rebases infra PRs on every merge (push trigger)
+# and autoplan re-runs.
 # Plans and applies are ordered by each project's `execution_order_group`
 # (mirroring the Terragrunt DAG: cluster -> viewer-kubeconfig/addons ->
 # argocd-config), with abort_on_execution_order_fail; a new unit needs a group.

@@ -8,7 +8,7 @@
   ],
   "automergeType": "pr",
   "automergeStrategy": "squash",
-  "rebaseWhen": "behind-base-branch",
+  "rebaseWhen": "conflicted",
   "prHourlyLimit": 0,
   "prConcurrentLimit": 20,
   "ignorePaths": [
@@ -558,6 +558,13 @@
         "infra/**"
       ],
       "automerge": false
+    },
+    {
+      "description": "Infra PRs must be fresh when Atlantis applies: undiverged refuses a plan computed against an older main, so these branches rebase as merges land. Everything else stays on the conflicted default — ArgoCD syncs the union of main, so a stale merge cannot revert anything.",
+      "matchFileNames": [
+        "infra/**"
+      ],
+      "rebaseWhen": "behind-base-branch"
     },
     {
       "description": "CLI versions pinned in several files (CI, the Atlantis initConfig script, the windrunner playbook) must move in one branch",
