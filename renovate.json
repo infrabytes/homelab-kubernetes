@@ -531,6 +531,16 @@
       "allowedVersions": "<3.15"
     },
     {
+      "description": "Hold velero-plugin-for-aws below 1.15: upstream pairs the 1.15.x plugin with Velero 1.19.x, while the chart pinned in platform/velero/application.yaml (12.2.5) still ships 1.18.2. The 1.15.0 features all sit behind paths this install never reaches (snapshotsEnabled is false, so no EBS/KMS or SSE-C, and the BSL config sets no tagging keys), and 1.14.5 already carries the S3-compatible multipart/checksum fix the SeaweedFS backend needs. Lift the cap and bump chart and plugin in one branch once the chart reaches appVersion 1.19.x.",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "velero/velero-plugin-for-aws"
+      ],
+      "allowedVersions": "<1.15"
+    },
+    {
       "description": "Automerge routine updates 3 days after release when the datasource reports a release timestamp: docker outside Docker Hub and git-tags carry none, and the default timestamp-required would hold every branch containing them pending forever.",
       "matchUpdateTypes": [
         "minor",
