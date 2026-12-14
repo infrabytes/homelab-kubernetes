@@ -3,6 +3,7 @@ automerge: true
 # A failed group must not let the next group run (a broken `cluster` apply must
 # not be followed by `addons`/`argocd-config`).
 abort_on_execution_order_fail: true
+# undiverged blocks applies of plans computed against an older main: a stale apply silently reverts the sibling merge (#228).
 # Every project pins OpenTofu explicitly: without a distribution Atlantis looks
 # for *Terraform*, re-resolves the newest release allowed by each unit's
 # `required_version` on every plan, and fails the whole plan when its downloader
@@ -22,7 +23,7 @@ projects:
   - name: cluster
     dir: infra/cluster
     workflow: terragrunt
-    apply_requirements: [mergeable]
+    apply_requirements: [mergeable, undiverged]
     terraform_distribution: opentofu
     terraform_version: 1.13.11
     execution_order_group: 1
@@ -32,7 +33,7 @@ projects:
   - name: viewer-kubeconfig
     dir: infra/viewer-kubeconfig
     workflow: terragrunt
-    apply_requirements: [mergeable]
+    apply_requirements: [mergeable, undiverged]
     terraform_distribution: opentofu
     terraform_version: 1.13.11
     execution_order_group: 2
@@ -42,7 +43,7 @@ projects:
   - name: addons
     dir: infra/addons
     workflow: terragrunt
-    apply_requirements: [mergeable]
+    apply_requirements: [mergeable, undiverged]
     terraform_distribution: opentofu
     terraform_version: 1.13.11
     execution_order_group: 2
@@ -52,7 +53,7 @@ projects:
   - name: argocd-config
     dir: infra/argocd-config
     workflow: terragrunt
-    apply_requirements: [mergeable]
+    apply_requirements: [mergeable, undiverged]
     terraform_distribution: opentofu
     terraform_version: 1.13.11
     execution_order_group: 3
@@ -65,7 +66,7 @@ projects:
   - name: openbao-config
     dir: infra/openbao-config
     workflow: terragrunt
-    apply_requirements: [mergeable]
+    apply_requirements: [mergeable, undiverged]
     terraform_distribution: opentofu
     terraform_version: 1.13.11
     execution_order_group: 3
@@ -77,7 +78,7 @@ projects:
   - name: grafana-cloud-config
     dir: infra/grafana-cloud-config
     workflow: terragrunt
-    apply_requirements: [mergeable]
+    apply_requirements: [mergeable, undiverged]
     terraform_distribution: opentofu
     terraform_version: 1.13.11
     execution_order_group: 4
