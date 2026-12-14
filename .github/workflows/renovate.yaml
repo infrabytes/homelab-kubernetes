@@ -4,6 +4,9 @@ on:
   schedule:
     - cron: "0 5 * * *"
   workflow_dispatch:
+  # A merge stales every open PR behind branch protection's up-to-date rule; this trigger is what makes Renovate rebase them right after.
+  push:
+    branches: [main]
   # The run that updates a branch leaves it waiting on CI; nothing else would merge it until the next scheduled tick.
   workflow_run:
     workflows: [pre-commit, PR Preview]
@@ -26,8 +29,9 @@ env:
 jobs:
   renovate:
     # Ticking a dashboard or PR checkbox starts a run; the bots' own rewrites of those bodies must not, or every run would loop.
+    # push stays outside that guard: an automerge merge commit arrives with the App bot as pusher.
     if: >-
-      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' ||
+      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' ||
       (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
         startsWith(github.event.workflow_run.head_branch, 'renovate/')) ||
       (github.actor != 'infrabytes-renovate[bot]' && github.actor != 'renovate[bot]' &&
