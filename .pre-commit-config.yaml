@@ -16,7 +16,7 @@ repos:
       - id: check-case-conflict
 
   - repo: https://github.com/antonbabenko/pre-commit-terraform
-    rev: v1.109.6
+    rev: v1.110.0
     hooks:
       - id: terragrunt_fmt
       - id: terraform_tflint
@@ -51,7 +51,7 @@ repos:
         language_version: "24"
 
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.17.6
+    rev: v0.17.7
     hooks:
       - id: ruff-check
 
