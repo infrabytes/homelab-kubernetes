@@ -8,7 +8,7 @@ spec:
   source:
     repoURL: https://victoriametrics.github.io/helm-charts
     chart: victoria-metrics-single
-    targetRevision: 0.52.0
+    targetRevision: 0.53.0
     helm:
       releaseName: vmsingle
       values: |

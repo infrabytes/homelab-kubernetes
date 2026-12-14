@@ -75,7 +75,7 @@ spec:
           env:
             - name: KUBECTL_VERSION
               value: v1.37.3
-          image: curlimages/curl:8.23.0
+          image: curlimages/curl:8.24.0
           command:
             - sh
             - -c
