@@ -24,7 +24,7 @@ permissions:
   contents: read
 
 env:
-  RENOVATE_VERSION: 45.39.1
+  RENOVATE_VERSION: 45.39.2
 
 jobs:
   renovate:
