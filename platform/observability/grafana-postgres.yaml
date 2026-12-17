@@ -17,14 +17,14 @@ spec:
   storage:
     size: 5Gi
     storageClass: longhorn
-  # Initial estimate (2026-09-17); re-measure after two weeks. Holds Grafana's own metadata only —
-  # dashboards, alert rules, datasources and folders are all re-provisioned from their CRs.
+  # 14d (2026-12-03..2026-12-17): mem p95 475.2Mi, peak 491.2Mi -> 512Mi/768Mi.
+  # Holds Grafana's own metadata only — dashboards, alert rules, datasources and folders are all re-provisioned from their CRs.
   resources:
     requests:
       cpu: 50m
-      memory: 256Mi
-    limits:
       memory: 512Mi
+    limits:
+      memory: 768Mi
   monitoring:
     enablePodMonitor: true
   bootstrap:
