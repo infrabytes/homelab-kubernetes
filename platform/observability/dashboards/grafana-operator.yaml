@@ -1,4 +1,5 @@
 # grafana-operator chart 5.26.0 dashboard (vendored, files/dashboard.json).
+# KSM queries point at the k8s-monitoring namespace and job; the chart default is monitoring-system/monitoring.
 ---
 apiVersion: v1
 kind: ConfigMap
@@ -282,7 +283,7 @@ data:
                 "uid": "$datasource"
               },
               "editorMode": "code",
-              "expr": "sum(\r\n    kube_pod_container_resource_requests{job=\"$kubeStateMetricsJob\", namespace=\"monitoring-system\", pod=~\"$pod\", resource=\"cpu\", $k8sClusterLabelKey=\"$cluster\"}\r\n)",
+              "expr": "sum(\r\n    kube_pod_container_resource_requests{job=\"$kubeStateMetricsJob\", namespace=\"k8s-monitoring\", pod=~\"$pod\", resource=\"cpu\", $k8sClusterLabelKey=\"$cluster\"}\r\n)",
               "hide": false,
               "instant": false,
               "legendFormat": "requests",
@@ -295,7 +296,7 @@ data:
                 "uid": "$datasource"
               },
               "editorMode": "code",
-              "expr": "sum(\r\n    kube_pod_container_resource_limits{job=\"$kubeStateMetricsJob\", namespace=\"monitoring-system\", pod=~\"$pod\", resource=\"cpu\", $k8sClusterLabelKey=\"$cluster\"}\r\n)",
+              "expr": "sum(\r\n    kube_pod_container_resource_limits{job=\"$kubeStateMetricsJob\", namespace=\"k8s-monitoring\", pod=~\"$pod\", resource=\"cpu\", $k8sClusterLabelKey=\"$cluster\"}\r\n)",
               "hide": false,
               "instant": false,
               "legendFormat": "limits",
@@ -466,7 +467,7 @@ data:
                 "uid": "$datasource"
               },
               "editorMode": "code",
-              "expr": "sum(\r\n    kube_pod_container_resource_requests{job=\"$kubeStateMetricsJob\", namespace=\"monitoring-system\", pod=~\"$pod\", resource=\"memory\", $k8sClusterLabelKey=\"$cluster\"}\r\n)",
+              "expr": "sum(\r\n    kube_pod_container_resource_requests{job=\"$kubeStateMetricsJob\", namespace=\"k8s-monitoring\", pod=~\"$pod\", resource=\"memory\", $k8sClusterLabelKey=\"$cluster\"}\r\n)",
               "hide": false,
               "instant": false,
               "legendFormat": "requests",
@@ -479,7 +480,7 @@ data:
                 "uid": "$datasource"
               },
               "editorMode": "code",
-              "expr": "sum(\r\n    kube_pod_container_resource_limits{job=\"$kubeStateMetricsJob\", namespace=\"monitoring-system\", pod=~\"$pod\", resource=\"memory\", $k8sClusterLabelKey=\"$cluster\"}\r\n)",
+              "expr": "sum(\r\n    kube_pod_container_resource_limits{job=\"$kubeStateMetricsJob\", namespace=\"k8s-monitoring\", pod=~\"$pod\", resource=\"memory\", $k8sClusterLabelKey=\"$cluster\"}\r\n)",
               "hide": false,
               "instant": false,
               "legendFormat": "limits",
@@ -1445,3 +1446,5 @@ spec:
       value: talos-cluster
     - name: job
       value: grafana-operator-metrics-service
+    - name: kubeStateMetricsJob
+      value: integrations/kubernetes/kube-state-metrics

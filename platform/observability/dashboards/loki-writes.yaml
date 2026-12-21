@@ -153,7 +153,7 @@ data:
               "steppedLine": false,
               "targets": [
                 {
-                  "expr": "histogram_quantile(0.99, sum by (le) (job:loki_request_duration_seconds_bucket:sum_rate{job=\"$namespace/loki\", cluster=~\"$cluster\"})) * 1e3",
+                  "expr": "histogram_quantile(0.99, sum by (le) (sum(rate(loki_request_duration_seconds_bucket{job=\"$namespace/loki\", cluster=~\"$cluster\"}[1m])) by (le, job))) * 1e3",
                   "format": "time_series",
                   "intervalFactor": 2,
                   "legendFormat": "99th Percentile",
@@ -161,7 +161,7 @@ data:
                   "step": 10
                 },
                 {
-                  "expr": "histogram_quantile(0.50, sum by (le) (job:loki_request_duration_seconds_bucket:sum_rate{job=\"$namespace/loki\", cluster=~\"$cluster\"})) * 1e3",
+                  "expr": "histogram_quantile(0.50, sum by (le) (sum(rate(loki_request_duration_seconds_bucket{job=\"$namespace/loki\", cluster=~\"$cluster\"}[1m])) by (le, job))) * 1e3",
                   "format": "time_series",
                   "intervalFactor": 2,
                   "legendFormat": "50th Percentile",
@@ -169,7 +169,7 @@ data:
                   "step": 10
                 },
                 {
-                  "expr": "1e3 * sum(job:loki_request_duration_seconds_sum:sum_rate{job=\"$namespace/loki\", cluster=~\"$cluster\"}) / sum(job:loki_request_duration_seconds_count:sum_rate{job=\"$namespace/loki\", cluster=~\"$cluster\"})",
+                  "expr": "1e3 * sum(sum(rate(loki_request_duration_seconds_sum{job=\"$namespace/loki\", cluster=~\"$cluster\"}[1m])) by (job)) / sum(sum(rate(loki_request_duration_seconds_count{job=\"$namespace/loki\", cluster=~\"$cluster\"}[1m])) by (job))",
                   "format": "time_series",
                   "intervalFactor": 2,
                   "legendFormat": "Average",

@@ -32,12 +32,15 @@ spec:
             collector: alloy-metrics
             cadvisor:
               metricsTuning:
-                # Metrics the dotdc "Kubernetes / Views" dashboards read that the chart's cAdvisor allowlist omits.
+                # Metrics the dotdc Views and Loki resource dashboards read that the chart's cAdvisor allowlist omits.
                 includeMetrics:
                   - container_cpu_cfs_throttled_seconds_total
                   - container_network_receive_errors_total
                   - container_network_transmit_errors_total
                   - container_oom_events_total
+                  - container_spec_cpu_period
+                  - container_spec_cpu_quota
+                  - container_spec_memory_limit_bytes
                   - machine_cpu_cores
             kube-state-metrics:
               metricsTuning:
@@ -208,7 +211,7 @@ spec:
                   forward_to = [prometheus.remote_write.prometheus.receiver]
                 }
 
-                # SeaweedFS on windrunner k3s: metrics NodePort pinned in platform/seaweedfs/application.yaml.
+                // SeaweedFS on windrunner k3s: metrics NodePort pinned in platform/seaweedfs/application.yaml.
                 prometheus.scrape "seaweedfs" {
                   targets = [
                     {"__address__" = "192.168.0.23:30924", "namespace" = "seaweedfs", "pod" = "seaweedfs-all-in-one", "exported_instance" = "windrunner"},

@@ -643,93 +643,6 @@ data:
           "bars": false,
           "dashLength": 10,
           "dashes": false,
-          "datasource": "$datasource",
-          "fill": 1,
-          "fillGradient": 0,
-          "gridPos": {
-            "h": 4,
-            "w": 3,
-            "x": 21,
-            "y": 0
-          },
-          "hiddenSeries": false,
-          "id": 42,
-          "legend": {
-            "avg": false,
-            "current": false,
-            "max": false,
-            "min": false,
-            "show": false,
-            "total": false,
-            "values": false
-          },
-          "lines": true,
-          "linewidth": 1,
-          "nullPointMode": "null",
-          "options": {
-            "dataLinks": []
-          },
-          "percentage": false,
-          "pointradius": 2,
-          "points": false,
-          "renderer": "flot",
-          "seriesOverrides": [],
-          "spaceLength": 10,
-          "stack": false,
-          "steppedLine": false,
-          "targets": [
-            {
-              "expr": "sum(rate(promtail_custom_bad_words_total{cluster=\"$cluster\", exported_namespace=\"$namespace\", exported_pod=~\"$deployment.*\", exported_pod=~\"$pod\", container=~\"$container\"}[5m])) by (level)",
-              "legendFormat": "{{level}}",
-              "refId": "A"
-            }
-          ],
-          "thresholds": [],
-          "timeFrom": null,
-          "timeRegions": [],
-          "timeShift": null,
-          "title": "bad words",
-          "tooltip": {
-            "shared": true,
-            "sort": 0,
-            "value_type": "individual"
-          },
-          "type": "timeseries",
-          "xaxis": {
-            "buckets": null,
-            "mode": "time",
-            "name": null,
-            "show": true,
-            "values": []
-          },
-          "yaxes": [
-            {
-              "format": "bytes",
-              "label": null,
-              "logBase": 1,
-              "max": null,
-              "min": null,
-              "show": true
-            },
-            {
-              "format": "short",
-              "label": null,
-              "logBase": 1,
-              "max": null,
-              "min": null,
-              "show": true
-            }
-          ],
-          "yaxis": {
-            "align": false,
-            "alignLevel": null
-          }
-        },
-        {
-          "aliasColors": {},
-          "bars": false,
-          "dashLength": 10,
-          "dashes": false,
           "datasource": "$logs",
           "fill": 1,
           "fillGradient": 0,
@@ -783,7 +696,7 @@ data:
           "steppedLine": false,
           "targets": [
             {
-              "expr": "sum(rate({cluster=\"$cluster\", namespace=\"$namespace\", pod=~\"$deployment.*\", pod=~\"$pod\", container=~\"$container\" } |logfmt| level=~\"$level\" |= \"$filter\" [5m])) by (level)",
+              "expr": "sum(rate({cluster=\"$cluster\", namespace=\"$namespace\", container=~\"$container\"} | pod=~\"$deployment.*\" | pod=~\"$pod\" |logfmt| level=~\"$level\" |= \"$filter\" [5m])) by (level)",
               "intervalFactor": 3,
               "legendFormat": "{{level}}",
               "refId": "A"
@@ -848,7 +761,7 @@ data:
           },
           "targets": [
             {
-              "expr": "{cluster=\"$cluster\", namespace=\"$namespace\", pod=~\"$deployment.*\", pod=~\"$pod\", container=~\"$container\"} | logfmt | level=~\"$level\" |= \"$filter\"",
+              "expr": "{cluster=\"$cluster\", namespace=\"$namespace\", container=~\"$container\"} | pod=~\"$deployment.*\" | pod=~\"$pod\" | logfmt | level=~\"$level\" |= \"$filter\"",
               "refId": "A"
             }
           ],
@@ -947,7 +860,7 @@ data:
             "multi": false,
             "name": "deployment",
             "options": [],
-            "query": "label_values(kube_deployment_created{cluster=\"$cluster\", namespace=\"$namespace\"}, deployment)",
+            "query": "label_values(kube_statefulset_created{cluster=\"$cluster\", namespace=\"$namespace\"}, statefulset)",
             "refresh": 0,
             "regex": "",
             "sort": 1,
@@ -1001,8 +914,18 @@ data:
             "allValue": null,
             "current": {
               "selected": true,
-              "text": "",
-              "value": ""
+              "text": [
+                "debug",
+                "info",
+                "warn",
+                "error"
+              ],
+              "value": [
+                "debug",
+                "info",
+                "warn",
+                "error"
+              ]
             },
             "hide": 0,
             "includeAll": false,
@@ -1011,22 +934,22 @@ data:
             "name": "level",
             "options": [
               {
-                "selected": false,
+                "selected": true,
                 "text": "debug",
                 "value": "debug"
               },
               {
-                "selected": false,
+                "selected": true,
                 "text": "info",
                 "value": "info"
               },
               {
-                "selected": false,
+                "selected": true,
                 "text": "warn",
                 "value": "warn"
               },
               {
-                "selected": false,
+                "selected": true,
                 "text": "error",
                 "value": "error"
               }
@@ -1106,3 +1029,9 @@ spec:
       value: talos-cluster
     - name: namespace
       value: observability
+    - name: deployment
+      value: loki
+    - name: pod
+      value: loki-0
+    - name: container
+      value: loki

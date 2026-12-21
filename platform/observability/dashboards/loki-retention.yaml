@@ -1,6 +1,7 @@
 # Loki chart 7.7.0 dashboard loki-retention.json (vendored). Job matchers are broadened from the
 # chart's distributed jobs (...-read/-write/ingester) to $namespace/loki, the SingleBinary
 # ServiceMonitor job; the CR variable overrides pin datasource, cluster and namespace.
+# Loki 3.6 exposes TSDB retention metrics under the boltdb_shipper prefix.
 ---
 apiVersion: v1
 kind: ConfigMap
@@ -365,7 +366,7 @@ data:
               "steppedLine": false,
               "targets": [
                 {
-                  "expr": "loki_tsdb_shipper_compact_tables_operation_last_successful_run_timestamp_seconds{cluster=~\"$cluster\", namespace=~\"$namespace\"} * 1e3",
+                  "expr": "loki_boltdb_shipper_compact_tables_operation_last_successful_run_timestamp_seconds{cluster=~\"$cluster\", namespace=~\"$namespace\"} * 1e3",
                   "format": "time_series",
                   "instant": true,
                   "refId": "A"
@@ -439,7 +440,7 @@ data:
               "steppedLine": false,
               "targets": [
                 {
-                  "expr": "loki_tsdb_shipper_compact_tables_operation_duration_seconds{cluster=~\"$cluster\", namespace=~\"$namespace\"}",
+                  "expr": "loki_boltdb_shipper_compact_tables_operation_duration_seconds{cluster=~\"$cluster\", namespace=~\"$namespace\"}",
                   "format": "time_series",
                   "intervalFactor": 2,
                   "legendFormat": "duration",
@@ -515,7 +516,7 @@ data:
               "steppedLine": false,
               "targets": [
                 {
-                  "expr": "sum by (status)(rate(loki_tsdb_shipper_compact_tables_operation_total{cluster=~\"$cluster\", namespace=~\"$namespace\"}[$__rate_interval]))",
+                  "expr": "sum by (status)(rate(loki_boltdb_shipper_compact_tables_operation_total{cluster=~\"$cluster\", namespace=~\"$namespace\"}[$__rate_interval]))",
                   "format": "time_series",
                   "intervalFactor": 2,
                   "legendFormat": "{{success}}",
@@ -603,7 +604,7 @@ data:
               "steppedLine": false,
               "targets": [
                 {
-                  "expr": "count by(action)(loki_tsdb_shipper_retention_marker_table_processed_total{cluster=~\"$cluster\", namespace=~\"$namespace\"})",
+                  "expr": "count by(action)(loki_boltdb_shipper_retention_marker_table_processed_total{cluster=~\"$cluster\", namespace=~\"$namespace\"})",
                   "format": "time_series",
                   "intervalFactor": 2,
                   "legendFormat": "{{action}}",
@@ -679,7 +680,7 @@ data:
               "steppedLine": false,
               "targets": [
                 {
-                  "expr": "count by(table,action)(loki_tsdb_shipper_retention_marker_table_processed_total{cluster=~\"$cluster\", namespace=~\"$namespace\" , action=~\"modified|deleted\"})",
+                  "expr": "count by(table,action)(loki_boltdb_shipper_retention_marker_table_processed_total{cluster=~\"$cluster\", namespace=~\"$namespace\" , action=~\"modified|deleted\"})",
                   "format": "time_series",
                   "intervalFactor": 2,
                   "legendFormat": "{{table}}-{{action}}",
@@ -755,7 +756,7 @@ data:
               "steppedLine": false,
               "targets": [
                 {
-                  "expr": "sum by (table)(rate(loki_tsdb_shipper_retention_marker_count_total{cluster=~\"$cluster\", namespace=~\"$namespace\"}[$__rate_interval])) >0",
+                  "expr": "sum by (table)(rate(loki_boltdb_shipper_retention_marker_count_total{cluster=~\"$cluster\", namespace=~\"$namespace\"}[$__rate_interval])) >0",
                   "format": "time_series",
                   "intervalFactor": 2,
                   "legendFormat": "{{table}}",
@@ -844,7 +845,7 @@ data:
               "steppedLine": false,
               "targets": [
                 {
-                  "expr": "sum (increase(loki_tsdb_shipper_retention_marker_count_total{cluster=~\"$cluster\", namespace=~\"$namespace\"}[24h]))",
+                  "expr": "sum (increase(loki_boltdb_shipper_retention_marker_count_total{cluster=~\"$cluster\", namespace=~\"$namespace\"}[24h]))",
                   "format": "time_series",
                   "instant": true,
                   "intervalFactor": 2,
@@ -919,7 +920,7 @@ data:
               "steppedLine": false,
               "targets": [
                 {
-                  "expr": "histogram_quantile(0.99, sum(rate(loki_tsdb_shipper_retention_marker_table_processed_duration_seconds_bucket{cluster=~\"$cluster\", namespace=~\"$namespace\"}[$__rate_interval])) by (le)) * 1e3",
+                  "expr": "histogram_quantile(0.99, sum(rate(loki_boltdb_shipper_retention_marker_table_processed_duration_seconds_bucket{cluster=~\"$cluster\", namespace=~\"$namespace\"}[$__rate_interval])) by (le)) * 1e3",
                   "format": "time_series",
                   "intervalFactor": 2,
                   "legendFormat": "99th Percentile",
@@ -927,7 +928,7 @@ data:
                   "step": 10
                 },
                 {
-                  "expr": "histogram_quantile(0.50, sum(rate(loki_tsdb_shipper_retention_marker_table_processed_duration_seconds_bucket{cluster=~\"$cluster\", namespace=~\"$namespace\"}[$__rate_interval])) by (le)) * 1e3",
+                  "expr": "histogram_quantile(0.50, sum(rate(loki_boltdb_shipper_retention_marker_table_processed_duration_seconds_bucket{cluster=~\"$cluster\", namespace=~\"$namespace\"}[$__rate_interval])) by (le)) * 1e3",
                   "format": "time_series",
                   "intervalFactor": 2,
                   "legendFormat": "50th Percentile",
@@ -935,7 +936,7 @@ data:
                   "step": 10
                 },
                 {
-                  "expr": "sum(rate(loki_tsdb_shipper_retention_marker_table_processed_duration_seconds_sum{cluster=~\"$cluster\", namespace=~\"$namespace\"}[$__rate_interval])) * 1e3 / sum(rate(loki_tsdb_shipper_retention_marker_table_processed_duration_seconds_count{cluster=~\"$cluster\", namespace=~\"$namespace\"}[$__rate_interval]))",
+                  "expr": "sum(rate(loki_boltdb_shipper_retention_marker_table_processed_duration_seconds_sum{cluster=~\"$cluster\", namespace=~\"$namespace\"}[$__rate_interval])) * 1e3 / sum(rate(loki_boltdb_shipper_retention_marker_table_processed_duration_seconds_count{cluster=~\"$cluster\", namespace=~\"$namespace\"}[$__rate_interval]))",
                   "format": "time_series",
                   "intervalFactor": 2,
                   "legendFormat": "Average",
@@ -1024,7 +1025,7 @@ data:
               "steppedLine": false,
               "targets": [
                 {
-                  "expr": "sum (increase(loki_tsdb_shipper_retention_sweeper_chunk_deleted_duration_seconds_count{cluster=~\"$cluster\", namespace=~\"$namespace\"}[24h]))",
+                  "expr": "sum (increase(loki_boltdb_shipper_retention_sweeper_chunk_deleted_duration_seconds_count{cluster=~\"$cluster\", namespace=~\"$namespace\"}[24h]))",
                   "format": "time_series",
                   "instant": true,
                   "intervalFactor": 2,
@@ -1099,7 +1100,7 @@ data:
               "steppedLine": false,
               "targets": [
                 {
-                  "expr": "histogram_quantile(0.99, sum(rate(loki_tsdb_shipper_retention_sweeper_chunk_deleted_duration_seconds_bucket{cluster=~\"$cluster\", namespace=~\"$namespace\"}[$__rate_interval])) by (le)) * 1e3",
+                  "expr": "histogram_quantile(0.99, sum(rate(loki_boltdb_shipper_retention_sweeper_chunk_deleted_duration_seconds_bucket{cluster=~\"$cluster\", namespace=~\"$namespace\"}[$__rate_interval])) by (le)) * 1e3",
                   "format": "time_series",
                   "intervalFactor": 2,
                   "legendFormat": "99th Percentile",
@@ -1107,7 +1108,7 @@ data:
                   "step": 10
                 },
                 {
-                  "expr": "histogram_quantile(0.50, sum(rate(loki_tsdb_shipper_retention_sweeper_chunk_deleted_duration_seconds_bucket{cluster=~\"$cluster\", namespace=~\"$namespace\"}[$__rate_interval])) by (le)) * 1e3",
+                  "expr": "histogram_quantile(0.50, sum(rate(loki_boltdb_shipper_retention_sweeper_chunk_deleted_duration_seconds_bucket{cluster=~\"$cluster\", namespace=~\"$namespace\"}[$__rate_interval])) by (le)) * 1e3",
                   "format": "time_series",
                   "intervalFactor": 2,
                   "legendFormat": "50th Percentile",
@@ -1115,7 +1116,7 @@ data:
                   "step": 10
                 },
                 {
-                  "expr": "sum(rate(loki_tsdb_shipper_retention_sweeper_chunk_deleted_duration_seconds_sum{cluster=~\"$cluster\", namespace=~\"$namespace\"}[$__rate_interval])) * 1e3 / sum(rate(loki_tsdb_shipper_retention_sweeper_chunk_deleted_duration_seconds_count{cluster=~\"$cluster\", namespace=~\"$namespace\"}[$__rate_interval]))",
+                  "expr": "sum(rate(loki_boltdb_shipper_retention_sweeper_chunk_deleted_duration_seconds_sum{cluster=~\"$cluster\", namespace=~\"$namespace\"}[$__rate_interval])) * 1e3 / sum(rate(loki_boltdb_shipper_retention_sweeper_chunk_deleted_duration_seconds_count{cluster=~\"$cluster\", namespace=~\"$namespace\"}[$__rate_interval]))",
                   "format": "time_series",
                   "intervalFactor": 2,
                   "legendFormat": "Average",
@@ -1203,7 +1204,7 @@ data:
               "steppedLine": false,
               "targets": [
                 {
-                  "expr": "time() - (loki_tsdb_shipper_retention_sweeper_marker_file_processing_current_time{cluster=~\"$cluster\", namespace=~\"$namespace\"} > 0)",
+                  "expr": "time() - (loki_boltdb_shipper_retention_sweeper_marker_file_processing_current_time{cluster=~\"$cluster\", namespace=~\"$namespace\"} > 0)",
                   "format": "time_series",
                   "intervalFactor": 2,
                   "legendFormat": "lag",
@@ -1279,7 +1280,7 @@ data:
               "steppedLine": false,
               "targets": [
                 {
-                  "expr": "sum(loki_tsdb_shipper_retention_sweeper_marker_files_current{cluster=~\"$cluster\", namespace=~\"$namespace\"})",
+                  "expr": "sum(loki_boltdb_shipper_retention_sweeper_marker_files_current{cluster=~\"$cluster\", namespace=~\"$namespace\"})",
                   "format": "time_series",
                   "intervalFactor": 2,
                   "legendFormat": "count",
@@ -1355,7 +1356,7 @@ data:
               "steppedLine": false,
               "targets": [
                 {
-                  "expr": "sum by (status)(rate(loki_tsdb_shipper_retention_sweeper_chunk_deleted_duration_seconds_count{cluster=~\"$cluster\", namespace=~\"$namespace\"}[$__rate_interval]))",
+                  "expr": "sum by (status)(rate(loki_boltdb_shipper_retention_sweeper_chunk_deleted_duration_seconds_count{cluster=~\"$cluster\", namespace=~\"$namespace\"}[$__rate_interval]))",
                   "format": "time_series",
                   "intervalFactor": 2,
                   "legendFormat": "{{status}}",
