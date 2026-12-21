@@ -42,7 +42,7 @@ spec:
             kube-state-metrics:
               metricsTuning:
                 # NetworkPolicy objects (~100 series): the default allowlist omits them.
-                # The rest are pod status/QoS and resource-count metrics the dotdc Views dashboards read.
+                # The rest are pod status/QoS and resource-count metrics the Views and Loki / Logs dashboards read.
                 includeMetrics:
                   - kube_networkpolicy_.*
                   - kube_pod_container_status_ready
@@ -54,6 +54,7 @@ spec:
                   - kube_pod_status_scheduled
                   - kube_namespace_created
                   - kube_namespace_labels
+                  - kube_deployment_created
                   - kube_deployment_labels
                   - kube_deployment_status_replicas_unavailable
                   - kube_statefulset_labels
@@ -204,6 +205,16 @@ spec:
                     {"__address__" = "192.168.0.14:9100", "instance" = "proxmox04"},
                   ]
                   job_name = "pve-node"
+                  forward_to = [prometheus.remote_write.prometheus.receiver]
+                }
+
+                # SeaweedFS on windrunner k3s: metrics NodePort pinned in platform/seaweedfs/application.yaml.
+                prometheus.scrape "seaweedfs" {
+                  targets = [
+                    {"__address__" = "192.168.0.23:30924", "namespace" = "seaweedfs", "pod" = "seaweedfs-all-in-one", "exported_instance" = "windrunner"},
+                  ]
+                  job_name = "seaweedfs"
+                  scrape_interval = "30s"
                   forward_to = [prometheus.remote_write.prometheus.receiver]
                 }
             alloy-logs:

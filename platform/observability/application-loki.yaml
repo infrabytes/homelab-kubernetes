@@ -12,6 +12,7 @@ spec:
     helm:
       releaseName: loki
       values: |
+        clusterLabelOverride: talos-cluster
         deploymentMode: SingleBinary
         loki:
           auth_enabled: false
@@ -77,6 +78,11 @@ spec:
         sidecar:
           rules:
             enabled: false
+        monitoring:
+          serviceMonitor:
+            enabled: true
+            metricsInstance:
+              enabled: false
   destination:
     namespace: observability
     server: https://kubernetes.default.svc

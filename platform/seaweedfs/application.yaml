@@ -39,6 +39,7 @@ spec:
             type: NodePort
             nodePorts:
               s3: 30833               # SWAG upstream for s3.icaninto.space
+              metrics: 30924          # Talos k8s-monitoring Alloy scrape (platform/k8s-monitoring/application.yaml)
           # Sizing: one docker stats sample (594MiB RSS, 2026-10-24); no host p95 history, so the limit is headroom.
           resources:
             requests:
