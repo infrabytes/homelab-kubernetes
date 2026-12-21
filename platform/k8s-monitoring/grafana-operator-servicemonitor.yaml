@@ -1,0 +1,20 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: grafana-operator
+  namespace: k8s-monitoring
+spec:
+  namespaceSelector:
+    matchNames:
+      - k8s-monitoring
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: grafana-operator
+      app.kubernetes.io/component: operator
+  endpoints:
+    - port: metrics
+      interval: 60s
+      relabelings:
+        - action: replace
+          targetLabel: job
+          replacement: grafana-operator-metrics-service
