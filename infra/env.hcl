@@ -63,7 +63,7 @@ locals {
     talos_version            = "v1.14.8"
     kubernetes_version       = "1.37.4"
     cilium_chart_version     = "1.20.6"
-    gateway_api_crds_version = "v1.7.0"
+    gateway_api_crds_version = "v1.7.1"
 
     # Image Factory (standard, non-secureboot metal ISO)
     talos_arch     = "amd64"
