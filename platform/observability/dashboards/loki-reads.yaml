@@ -153,7 +153,7 @@ data:
               "steppedLine": false,
               "targets": [
                 {
-                  "expr": "histogram_quantile(0.99, sum by (le,route) (job_route:loki_request_duration_seconds_bucket:sum_rate{job=\"$namespace/loki\", route=~\"loki_api_v1_series|api_prom_series|api_prom_query|api_prom_label|api_prom_label_name_values|loki_api_v1_query|loki_api_v1_query_range|loki_api_v1_labels|loki_api_v1_label_name_values\", cluster=~\"$cluster\"})) * 1e3",
+                  "expr": "histogram_quantile(0.99, sum by (le,route) (sum(rate(loki_request_duration_seconds_bucket{job=\"$namespace/loki\", route=~\"loki_api_v1_series|api_prom_series|api_prom_query|api_prom_label|api_prom_label_name_values|loki_api_v1_query|loki_api_v1_query_range|loki_api_v1_labels|loki_api_v1_label_name_values\", cluster=~\"$cluster\"}[1m])) by (le, job, route))) * 1e3",
                   "format": "time_series",
                   "intervalFactor": 2,
                   "legendFormat": "{{ route }} 99th Percentile",
@@ -161,7 +161,7 @@ data:
                   "step": 10
                 },
                 {
-                  "expr": "histogram_quantile(0.50, sum by (le,route) (job_route:loki_request_duration_seconds_bucket:sum_rate{job=\"$namespace/loki\", route=~\"loki_api_v1_series|api_prom_series|api_prom_query|api_prom_label|api_prom_label_name_values|loki_api_v1_query|loki_api_v1_query_range|loki_api_v1_labels|loki_api_v1_label_name_values\", cluster=~\"$cluster\"})) * 1e3",
+                  "expr": "histogram_quantile(0.50, sum by (le,route) (sum(rate(loki_request_duration_seconds_bucket{job=\"$namespace/loki\", route=~\"loki_api_v1_series|api_prom_series|api_prom_query|api_prom_label|api_prom_label_name_values|loki_api_v1_query|loki_api_v1_query_range|loki_api_v1_labels|loki_api_v1_label_name_values\", cluster=~\"$cluster\"}[1m])) by (le, job, route))) * 1e3",
                   "format": "time_series",
                   "intervalFactor": 2,
                   "legendFormat": "{{ route }} 50th Percentile",
@@ -169,7 +169,7 @@ data:
                   "step": 10
                 },
                 {
-                  "expr": "1e3 * sum(job_route:loki_request_duration_seconds_sum:sum_rate{job=\"$namespace/loki\", route=~\"loki_api_v1_series|api_prom_series|api_prom_query|api_prom_label|api_prom_label_name_values|loki_api_v1_query|loki_api_v1_query_range|loki_api_v1_labels|loki_api_v1_label_name_values\", cluster=~\"$cluster\"}) by (route)  / sum(job_route:loki_request_duration_seconds_count:sum_rate{job=\"$namespace/loki\", route=~\"loki_api_v1_series|api_prom_series|api_prom_query|api_prom_label|api_prom_label_name_values|loki_api_v1_query|loki_api_v1_query_range|loki_api_v1_labels|loki_api_v1_label_name_values\", cluster=~\"$cluster\"}) by (route) ",
+                  "expr": "1e3 * sum(sum(rate(loki_request_duration_seconds_sum{job=\"$namespace/loki\", route=~\"loki_api_v1_series|api_prom_series|api_prom_query|api_prom_label|api_prom_label_name_values|loki_api_v1_query|loki_api_v1_query_range|loki_api_v1_labels|loki_api_v1_label_name_values\", cluster=~\"$cluster\"}[1m])) by (job, route)) by (route)  / sum(sum(rate(loki_request_duration_seconds_count{job=\"$namespace/loki\", route=~\"loki_api_v1_series|api_prom_series|api_prom_query|api_prom_label|api_prom_label_name_values|loki_api_v1_query|loki_api_v1_query_range|loki_api_v1_labels|loki_api_v1_label_name_values\", cluster=~\"$cluster\"}[1m])) by (job, route)) by (route) ",
                   "format": "time_series",
                   "intervalFactor": 2,
                   "legendFormat": "{{ route }} Average",
