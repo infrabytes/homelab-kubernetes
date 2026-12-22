@@ -720,7 +720,7 @@ spec:
     matchLabels:
       grafanaInstance: main
   folder: Loki
-  resyncPeriod: 1h
+  resyncPeriod: 59m
   configMapRef:
     name: loki-writes-resources
     key: loki-writes-resources.json
