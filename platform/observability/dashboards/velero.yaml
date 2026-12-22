@@ -1,0 +1,1349 @@
+# Grafana velero-2-mixin overview dashboard; job matcher adapted to the Alloy scrape job.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: velero
+  namespace: observability
+data:
+  velero.json: |-
+    {
+      "links": [
+        {
+          "includeVars": true,
+          "keepTime": true,
+          "title": "Velero logs",
+          "type": "link",
+          "url": "/d/velero-logs"
+        },
+        {
+          "includeVars": true,
+          "keepTime": true,
+          "title": "Velero cluster view",
+          "type": "link",
+          "url": "/d/velero-cluster-view"
+        }
+      ],
+      "panels": [
+        {
+          "collapsed": false,
+          "gridPos": {
+            "h": 1,
+            "w": 0,
+            "x": 0,
+            "y": 0
+          },
+          "id": 1,
+          "panels": [],
+          "title": "Overview",
+          "type": "row"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prometheus_datasource}"
+          },
+          "description": "Success rate of backups within the instance in the past hour.",
+          "fieldConfig": {
+            "defaults": {
+              "thresholds": {
+                "steps": [
+                  {
+                    "color": "super-light-red",
+                    "value": 0.5
+                  },
+                  {
+                    "color": "super-light-green",
+                    "value": 0.9
+                  }
+                ]
+              },
+              "unit": "percentunit"
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byFrameRefID",
+                  "options": "Backup success rate (1 hour)"
+                },
+                "properties": [
+                  {
+                    "id": "unit",
+                    "value": "percentunit"
+                  }
+                ]
+              }
+            ]
+          },
+          "gridPos": {
+            "h": 4,
+            "w": 4,
+            "x": 0,
+            "y": 1
+          },
+          "id": 2,
+          "pluginVersion": "v11.4.0",
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${prometheus_datasource}"
+              },
+              "expr": "avg by (instance) (label_replace(increase(velero_backup_success_total{job=\"velero\",job=~\"$job\",cluster=~\"$cluster\",instance=~\"$instance\",schedule=~\"$schedule\"}[1h]), \"schedule\", \"none\", \"schedule\", \"^$\") / label_replace(increase(velero_backup_attempt_total{job=\"velero\",job=~\"$job\",cluster=~\"$cluster\",instance=~\"$instance\",schedule=~\"$schedule\"}[1h]), \"schedule\", \"none\", \"schedule\", \"^$\") >  0)",
+              "format": "time_series",
+              "instant": false,
+              "legendFormat": "{{schedule}}",
+              "refId": "Backup success rate (1 hour)"
+            }
+          ],
+          "title": "Backup success rate (1 hour)",
+          "type": "gauge"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prometheus_datasource}"
+          },
+          "description": "Success rate of restores within the instance in the past hour.",
+          "fieldConfig": {
+            "defaults": {
+              "thresholds": {
+                "steps": [
+                  {
+                    "color": "super-light-red",
+                    "value": 0.5
+                  },
+                  {
+                    "color": "super-light-green",
+                    "value": 0.9
+                  }
+                ]
+              },
+              "unit": "percentunit"
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byFrameRefID",
+                  "options": "Restore success rate (1 hour)"
+                },
+                "properties": [
+                  {
+                    "id": "unit",
+                    "value": "percentunit"
+                  }
+                ]
+              }
+            ]
+          },
+          "gridPos": {
+            "h": 4,
+            "w": 4,
+            "x": 4,
+            "y": 1
+          },
+          "id": 3,
+          "pluginVersion": "v11.4.0",
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${prometheus_datasource}"
+              },
+              "expr": "avg by (instance) (label_replace(increase(velero_restore_success_total{job=\"velero\",job=~\"$job\",cluster=~\"$cluster\",instance=~\"$instance\",schedule=~\"$schedule\"}[1h]), \"schedule\", \"none\", \"schedule\", \"^$\") / label_replace(increase(velero_restore_attempt_total{job=\"velero\",job=~\"$job\",cluster=~\"$cluster\",instance=~\"$instance\",schedule=~\"$schedule\"}[1h]), \"schedule\", \"none\", \"schedule\", \"^$\") >  0)",
+              "format": "time_series",
+              "instant": false,
+              "legendFormat": "{{schedule}}",
+              "refId": "Restore success rate (1 hour)"
+            }
+          ],
+          "title": "Restore success rate (1 hour)",
+          "type": "gauge"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prometheus_datasource}"
+          },
+          "description": "Number of successful backups.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "fixedColor": "text",
+                "mode": "fixed"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "#5794f2",
+                    "value": null
+                  }
+                ]
+              },
+              "unit": ""
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byFrameRefID",
+                  "options": "Successful backups / $__interval"
+                },
+                "properties": [
+                  {
+                    "id": "unit",
+                    "value": ""
+                  }
+                ]
+              }
+            ]
+          },
+          "gridPos": {
+            "h": 4,
+            "w": 4,
+            "x": 8,
+            "y": 1
+          },
+          "id": 4,
+          "options": {
+            "graphMode": "area",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            }
+          },
+          "pluginVersion": "v11.4.0",
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${prometheus_datasource}"
+              },
+              "expr": "sum(\n  increase(velero_backup_success_total{job=\"velero\",job=~\"$job\",cluster=~\"$cluster\",instance=~\"$instance\",schedule=~\"$schedule\"}[$__interval:] offset -$__interval)\n)",
+              "format": "time_series",
+              "instant": false,
+              "legendFormat": "Backups",
+              "refId": "Successful backups / $__interval"
+            }
+          ],
+          "title": "Successful backups / $__interval",
+          "type": "stat"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prometheus_datasource}"
+          },
+          "description": "Number of failed backups.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "fixedColor": "text",
+                "mode": "fixed"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "#5794f2",
+                    "value": null
+                  }
+                ]
+              },
+              "unit": ""
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byFrameRefID",
+                  "options": "Failed backups / $__interval"
+                },
+                "properties": [
+                  {
+                    "id": "unit",
+                    "value": ""
+                  }
+                ]
+              }
+            ]
+          },
+          "gridPos": {
+            "h": 4,
+            "w": 4,
+            "x": 12,
+            "y": 1
+          },
+          "id": 5,
+          "options": {
+            "graphMode": "area",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            }
+          },
+          "pluginVersion": "v11.4.0",
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${prometheus_datasource}"
+              },
+              "expr": "sum(\n  increase(velero_backup_failure_total{job=\"velero\",job=~\"$job\",cluster=~\"$cluster\",instance=~\"$instance\",schedule=~\"$schedule\"}[$__interval:] offset -$__interval)\n)",
+              "format": "time_series",
+              "instant": false,
+              "legendFormat": "Backups",
+              "refId": "Failed backups / $__interval"
+            }
+          ],
+          "title": "Failed backups / $__interval",
+          "type": "stat"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prometheus_datasource}"
+          },
+          "description": "Number of failed restore validations.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "fixedColor": "text",
+                "mode": "fixed"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "#5794f2",
+                    "value": null
+                  }
+                ]
+              },
+              "unit": ""
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byFrameRefID",
+                  "options": "Restore validation failure / $__interval"
+                },
+                "properties": [
+                  {
+                    "id": "unit",
+                    "value": ""
+                  }
+                ]
+              }
+            ]
+          },
+          "gridPos": {
+            "h": 4,
+            "w": 4,
+            "x": 16,
+            "y": 1
+          },
+          "id": 6,
+          "options": {
+            "graphMode": "area",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            }
+          },
+          "pluginVersion": "v11.4.0",
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${prometheus_datasource}"
+              },
+              "expr": "sum(\n  increase(label_replace(velero_restore_validation_failed_total{job=\"velero\",job=~\"$job\",cluster=~\"$cluster\",instance=~\"$instance\",schedule=~\"$schedule\"}, \"schedule\", \"none\", \"schedule\", \"^$\")[$__interval:] offset -$__interval)\n)",
+              "format": "time_series",
+              "instant": false,
+              "legendFormat": "failure",
+              "refId": "Restore validation failure / $__interval"
+            }
+          ],
+          "title": "Restore validation failure / $__interval",
+          "type": "stat"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prometheus_datasource}"
+          },
+          "description": "Number of failed backup validations.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "fixedColor": "text",
+                "mode": "fixed"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "#5794f2",
+                    "value": null
+                  }
+                ]
+              },
+              "unit": ""
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byFrameRefID",
+                  "options": "Backup validation failure / $__interval"
+                },
+                "properties": [
+                  {
+                    "id": "unit",
+                    "value": ""
+                  }
+                ]
+              }
+            ]
+          },
+          "gridPos": {
+            "h": 4,
+            "w": 4,
+            "x": 20,
+            "y": 1
+          },
+          "id": 7,
+          "options": {
+            "graphMode": "area",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            }
+          },
+          "pluginVersion": "v11.4.0",
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${prometheus_datasource}"
+              },
+              "expr": "sum(\n  increase(label_replace(velero_backup_validation_failure_total{job=\"velero\",job=~\"$job\",cluster=~\"$cluster\",instance=~\"$instance\",schedule=~\"$schedule\"}, \"schedule\", \"none\", \"schedule\", \"^$\")[$__interval:] offset -$__interval)\n)",
+              "format": "time_series",
+              "instant": false,
+              "legendFormat": "failure",
+              "refId": "Backup validation failure / $__interval"
+            }
+          ],
+          "title": "Backup validation failure / $__interval",
+          "type": "stat"
+        },
+        {
+          "collapsed": false,
+          "gridPos": {
+            "h": 1,
+            "w": 0,
+            "x": 0,
+            "y": 5
+          },
+          "id": 8,
+          "panels": [],
+          "title": "Backup",
+          "type": "row"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prometheus_datasource}"
+          },
+          "description": "Number of failed and successful backups.\n",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "fixedColor": "#5794f2",
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "fillOpacity": 30,
+                "gradientMode": "opacity",
+                "lineInterpolation": "smooth",
+                "lineWidth": 2,
+                "showPoints": "never"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": []
+              }
+            }
+          },
+          "gridPos": {
+            "h": 6,
+            "w": 16,
+            "x": 0,
+            "y": 6
+          },
+          "id": 9,
+          "options": {
+            "legend": {
+              "calcs": [],
+              "displayMode": "table",
+              "placement": "right"
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "pluginVersion": "v11.4.0",
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${prometheus_datasource}"
+              },
+              "expr": "increase(label_replace(velero_backup_success_total{job=\"velero\",job=~\"$job\",cluster=~\"$cluster\",instance=~\"$instance\",schedule=~\"$schedule\"}, \"schedule\", \"none\", \"schedule\", \"^$\")[$__interval:] offset -$__interval)",
+              "format": "time_series",
+              "instant": false,
+              "legendFormat": "{{schedule}} - success",
+              "refId": "Successful backup count"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${prometheus_datasource}"
+              },
+              "expr": "increase(label_replace(velero_backup_failure_total{job=\"velero\",job=~\"$job\",cluster=~\"$cluster\",instance=~\"$instance\",schedule=~\"$schedule\"}, \"schedule\", \"none\", \"schedule\", \"^$\")[$__interval:] offset -$__interval)",
+              "format": "time_series",
+              "instant": false,
+              "legendFormat": "{{schedule}} - failure",
+              "refId": "Failed backup count"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${prometheus_datasource}"
+              },
+              "expr": "increase(label_replace(velero_backup_attempt_total{job=\"velero\",job=~\"$job\",cluster=~\"$cluster\",instance=~\"$instance\",schedule=~\"$schedule\"}, \"schedule\", \"none\", \"schedule\", \"^$\")[$__interval:] offset -$__interval)",
+              "format": "time_series",
+              "instant": false,
+              "legendFormat": "{{schedule}} - attempt",
+              "refId": "Attempted backup count"
+            }
+          ],
+          "title": "Backup count / $__interval",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prometheus_datasource}"
+          },
+          "description": "Success rate of backups.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "fixedColor": "#5794f2",
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "fillOpacity": 30,
+                "gradientMode": "opacity",
+                "lineInterpolation": "smooth",
+                "lineWidth": 2,
+                "showPoints": "never"
+              },
+              "max": 1,
+              "min": 0,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": []
+              },
+              "unit": "percentunit"
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byFrameRefID",
+                  "options": "Backup success rate / $__interval"
+                },
+                "properties": [
+                  {
+                    "id": "unit",
+                    "value": "percentunit"
+                  }
+                ]
+              }
+            ]
+          },
+          "gridPos": {
+            "h": 6,
+            "w": 8,
+            "x": 16,
+            "y": 6
+          },
+          "id": 10,
+          "options": {
+            "legend": {
+              "calcs": [],
+              "displayMode": "list"
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "pluginVersion": "v11.4.0",
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${prometheus_datasource}"
+              },
+              "expr": "increase(label_replace(velero_backup_success_total{job=\"velero\",job=~\"$job\",cluster=~\"$cluster\",instance=~\"$instance\",schedule=~\"$schedule\"}, \"schedule\", \"none\", \"schedule\", \"^$\")[$__interval:] offset -$__interval) / clamp_min(increase(label_replace(velero_backup_attempt_total{job=\"velero\",job=~\"$job\",cluster=~\"$cluster\",instance=~\"$instance\",schedule=~\"$schedule\"}, \"schedule\", \"none\", \"schedule\", \"^$\")[$__interval:] offset -$__interval),1)",
+              "format": "time_series",
+              "instant": false,
+              "legendFormat": "{{schedule}}",
+              "refId": "Backup success rate / $__interval"
+            }
+          ],
+          "title": "Backup success rate / $__interval",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prometheus_datasource}"
+          },
+          "description": "Size of backups for this clusters given schedule.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "fixedColor": "#5794f2",
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "fillOpacity": 30,
+                "gradientMode": "opacity",
+                "lineInterpolation": "smooth",
+                "lineWidth": 2,
+                "showPoints": "never"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": []
+              },
+              "unit": "decbytes"
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byFrameRefID",
+                  "options": "Backup size"
+                },
+                "properties": [
+                  {
+                    "id": "unit",
+                    "value": "decbytes"
+                  }
+                ]
+              }
+            ]
+          },
+          "gridPos": {
+            "h": 6,
+            "w": 24,
+            "x": 0,
+            "y": 12
+          },
+          "id": 11,
+          "options": {
+            "legend": {
+              "calcs": [],
+              "displayMode": "list"
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "pluginVersion": "v11.4.0",
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${prometheus_datasource}"
+              },
+              "expr": "label_replace(velero_backup_tarball_size_bytes{job=\"velero\",job=~\"$job\",cluster=~\"$cluster\",instance=~\"$instance\",schedule=~\"$schedule\"}, \"schedule\", \"none\", \"schedule\", \"^$\")",
+              "format": "time_series",
+              "instant": false,
+              "legendFormat": "{{schedule}}",
+              "refId": "Backup size"
+            }
+          ],
+          "title": "Backup size",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prometheus_datasource}"
+          },
+          "description": "The time it took to create backups.",
+          "gridPos": {
+            "h": 6,
+            "w": 24,
+            "x": 0,
+            "y": 18
+          },
+          "id": 12,
+          "options": {
+            "calculate": "true",
+            "legend": "true",
+            "yAxis": {
+              "unit": "s"
+            }
+          },
+          "pluginVersion": "v11.4.0",
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${prometheus_datasource}"
+              },
+              "expr": "sum by (le) (\n  increase(label_replace(velero_backup_duration_seconds_bucket{le!=\"+Inf\", job=\"velero\",job=~\"$job\",cluster=~\"$cluster\",instance=~\"$instance\",schedule=~\"$schedule\"}, \"schedule\", \"none\", \"schedule\", \"^$\")[$__interval:] offset -$__interval)\n)",
+              "format": "time_series",
+              "instant": false,
+              "legendFormat": "",
+              "refId": "Backup time"
+            }
+          ],
+          "title": "Backup time",
+          "type": "heatmap"
+        },
+        {
+          "collapsed": false,
+          "gridPos": {
+            "h": 1,
+            "w": 0,
+            "x": 0,
+            "y": 24
+          },
+          "id": 13,
+          "panels": [],
+          "title": "Restore",
+          "type": "row"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prometheus_datasource}"
+          },
+          "description": "Number of failed and successful restores.\n",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "fixedColor": "#5794f2",
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "fillOpacity": 30,
+                "gradientMode": "opacity",
+                "lineInterpolation": "smooth",
+                "lineWidth": 2,
+                "showPoints": "never"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": []
+              }
+            }
+          },
+          "gridPos": {
+            "h": 6,
+            "w": 16,
+            "x": 0,
+            "y": 25
+          },
+          "id": 14,
+          "options": {
+            "legend": {
+              "calcs": [],
+              "displayMode": "table",
+              "placement": "right"
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "pluginVersion": "v11.4.0",
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${prometheus_datasource}"
+              },
+              "expr": "increase(label_replace(velero_restore_success_total{job=\"velero\",job=~\"$job\",cluster=~\"$cluster\",instance=~\"$instance\",schedule=~\"$schedule\"}, \"schedule\", \"none\", \"schedule\", \"^$\")[$__interval:] offset -$__interval)",
+              "format": "time_series",
+              "instant": false,
+              "legendFormat": "{{schedule}} - success",
+              "refId": "Successful restore count"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${prometheus_datasource}"
+              },
+              "expr": "increase(label_replace(velero_restore_failed_total{job=\"velero\",job=~\"$job\",cluster=~\"$cluster\",instance=~\"$instance\",schedule=~\"$schedule\"}, \"schedule\", \"none\", \"schedule\", \"^$\")[$__interval:] offset -$__interval)",
+              "format": "time_series",
+              "instant": false,
+              "legendFormat": "{{schedule}} - failure",
+              "refId": "Failed restore count"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${prometheus_datasource}"
+              },
+              "expr": "increase(label_replace(velero_restore_attempt_total{job=\"velero\",job=~\"$job\",cluster=~\"$cluster\",instance=~\"$instance\",schedule=~\"$schedule\"}, \"schedule\", \"none\", \"schedule\", \"^$\")[$__interval:] offset -$__interval)",
+              "format": "time_series",
+              "instant": false,
+              "legendFormat": "{{schedule}} - attempt",
+              "refId": "Attempted restore count"
+            }
+          ],
+          "title": "Restore count / $__interval",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prometheus_datasource}"
+          },
+          "description": "Success rate of restores.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "fixedColor": "#5794f2",
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "fillOpacity": 30,
+                "gradientMode": "opacity",
+                "lineInterpolation": "smooth",
+                "lineWidth": 2,
+                "showPoints": "never"
+              },
+              "max": 1,
+              "min": 0,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": []
+              },
+              "unit": "percentunit"
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byFrameRefID",
+                  "options": "Restore success rate / $__interval"
+                },
+                "properties": [
+                  {
+                    "id": "unit",
+                    "value": "percentunit"
+                  }
+                ]
+              }
+            ]
+          },
+          "gridPos": {
+            "h": 6,
+            "w": 8,
+            "x": 16,
+            "y": 25
+          },
+          "id": 15,
+          "options": {
+            "legend": {
+              "calcs": [],
+              "displayMode": "list"
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "pluginVersion": "v11.4.0",
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${prometheus_datasource}"
+              },
+              "expr": "increase(label_replace(velero_restore_success_total{job=\"velero\",job=~\"$job\",cluster=~\"$cluster\",instance=~\"$instance\",schedule=~\"$schedule\"}, \"schedule\", \"none\", \"schedule\", \"^$\")[$__interval:] offset -$__interval) / clamp_min(increase(label_replace(velero_restore_attempt_total{job=\"velero\",job=~\"$job\",cluster=~\"$cluster\",instance=~\"$instance\",schedule=~\"$schedule\"}, \"schedule\", \"none\", \"schedule\", \"^$\")[$__interval:] offset -$__interval),1)",
+              "format": "time_series",
+              "instant": false,
+              "legendFormat": "{{schedule}}",
+              "refId": "Restore success rate / $__interval"
+            }
+          ],
+          "title": "Restore success rate / $__interval",
+          "type": "timeseries"
+        },
+        {
+          "collapsed": false,
+          "gridPos": {
+            "h": 1,
+            "w": 0,
+            "x": 0,
+            "y": 31
+          },
+          "id": 16,
+          "panels": [],
+          "title": "CSI snapshots",
+          "type": "row"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prometheus_datasource}"
+          },
+          "description": "Number of failed and successful CSI snapshots.\n",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "fixedColor": "#5794f2",
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "fillOpacity": 30,
+                "gradientMode": "opacity",
+                "lineInterpolation": "smooth",
+                "lineWidth": 2,
+                "showPoints": "never"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": []
+              }
+            }
+          },
+          "gridPos": {
+            "h": 6,
+            "w": 16,
+            "x": 0,
+            "y": 32
+          },
+          "id": 17,
+          "options": {
+            "legend": {
+              "calcs": [],
+              "displayMode": "table",
+              "placement": "right"
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "pluginVersion": "v11.4.0",
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${prometheus_datasource}"
+              },
+              "expr": "sum by (schedule) (\n  increase(label_replace(velero_csi_snapshot_success_total{job=\"velero\",job=~\"$job\",cluster=~\"$cluster\",instance=~\"$instance\",schedule=~\"$schedule\"}, \"schedule\", \"none\", \"schedule\", \"^$\")[$__interval:] offset -$__interval)\n)",
+              "format": "time_series",
+              "instant": false,
+              "legendFormat": "{{schedule}} - success",
+              "refId": "Successful CSI snapshot count"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${prometheus_datasource}"
+              },
+              "expr": "sum by (schedule) (\n  increase(label_replace(velero_csi_snapshot_failure_total{job=\"velero\",job=~\"$job\",cluster=~\"$cluster\",instance=~\"$instance\",schedule=~\"$schedule\"}, \"schedule\", \"none\", \"schedule\", \"^$\")[$__interval:] offset -$__interval)\n)",
+              "format": "time_series",
+              "instant": false,
+              "legendFormat": "{{schedule}} - failure",
+              "refId": "Failed CSI snapshot count"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${prometheus_datasource}"
+              },
+              "expr": "sum by (schedule) (\n  increase(label_replace(velero_csi_snapshot_attempt_total{job=\"velero\",job=~\"$job\",cluster=~\"$cluster\",instance=~\"$instance\",schedule=~\"$schedule\"}, \"schedule\", \"none\", \"schedule\", \"^$\")[$__interval:] offset -$__interval)\n)",
+              "format": "time_series",
+              "instant": false,
+              "legendFormat": "{{schedule}} - attempt",
+              "refId": "Attempted CSI snapshot count"
+            }
+          ],
+          "title": "CSI snapshot count / $__interval",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prometheus_datasource}"
+          },
+          "description": "Success rate of CSI snapshots.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "fixedColor": "#5794f2",
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "fillOpacity": 30,
+                "gradientMode": "opacity",
+                "lineInterpolation": "smooth",
+                "lineWidth": 2,
+                "showPoints": "never"
+              },
+              "max": 1,
+              "min": 0,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": []
+              },
+              "unit": "percentunit"
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byFrameRefID",
+                  "options": "CSI snapshot success rate / $__interval"
+                },
+                "properties": [
+                  {
+                    "id": "unit",
+                    "value": "percentunit"
+                  }
+                ]
+              }
+            ]
+          },
+          "gridPos": {
+            "h": 6,
+            "w": 8,
+            "x": 16,
+            "y": 32
+          },
+          "id": 18,
+          "options": {
+            "legend": {
+              "calcs": [],
+              "displayMode": "list"
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "pluginVersion": "v11.4.0",
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${prometheus_datasource}"
+              },
+              "expr": "sum by (schedule) (\n  increase(label_replace(velero_csi_snapshot_success_total{job=\"velero\",job=~\"$job\",cluster=~\"$cluster\",instance=~\"$instance\",schedule=~\"$schedule\"}, \"schedule\", \"none\", \"schedule\", \"^$\")[$__interval:] offset -$__interval) / clamp_min(increase(label_replace(velero_csi_snapshot_attempt_total{job=\"velero\",job=~\"$job\",cluster=~\"$cluster\",instance=~\"$instance\",schedule=~\"$schedule\"}, \"schedule\", \"none\", \"schedule\", \"^$\")[$__interval:] offset -$__interval),1)\n)",
+              "format": "time_series",
+              "instant": false,
+              "legendFormat": "{{schedule}}",
+              "refId": "CSI snapshot success rate / $__interval"
+            }
+          ],
+          "title": "CSI snapshot success rate / $__interval",
+          "type": "timeseries"
+        },
+        {
+          "collapsed": false,
+          "gridPos": {
+            "h": 1,
+            "w": 0,
+            "x": 0,
+            "y": 38
+          },
+          "id": 19,
+          "panels": [],
+          "title": "Volume snapshots",
+          "type": "row"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prometheus_datasource}"
+          },
+          "description": "Number of failed and successful volume snapshots.\n",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "fixedColor": "#5794f2",
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "fillOpacity": 30,
+                "gradientMode": "opacity",
+                "lineInterpolation": "smooth",
+                "lineWidth": 2,
+                "showPoints": "never"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": []
+              }
+            }
+          },
+          "gridPos": {
+            "h": 6,
+            "w": 16,
+            "x": 0,
+            "y": 39
+          },
+          "id": 20,
+          "options": {
+            "legend": {
+              "calcs": [],
+              "displayMode": "table",
+              "placement": "right"
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "pluginVersion": "v11.4.0",
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${prometheus_datasource}"
+              },
+              "expr": "increase(label_replace(velero_volume_snapshot_success_total{job=\"velero\",job=~\"$job\",cluster=~\"$cluster\",instance=~\"$instance\",schedule=~\"$schedule\"}, \"schedule\", \"none\", \"schedule\", \"^$\")[$__interval:] offset -$__interval)",
+              "format": "time_series",
+              "instant": false,
+              "legendFormat": "{{schedule}} - success",
+              "refId": "Successful volume snapshot count"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${prometheus_datasource}"
+              },
+              "expr": "increase(label_replace(velero_volume_snapshot_failure_total{job=\"velero\",job=~\"$job\",cluster=~\"$cluster\",instance=~\"$instance\",schedule=~\"$schedule\"}, \"schedule\", \"none\", \"schedule\", \"^$\")[$__interval:] offset -$__interval)",
+              "format": "time_series",
+              "instant": false,
+              "legendFormat": "{{schedule}} - failure",
+              "refId": "Failed volume snapshot count"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${prometheus_datasource}"
+              },
+              "expr": "increase(label_replace(velero_volume_snapshot_attempt_total{job=\"velero\",job=~\"$job\",cluster=~\"$cluster\",instance=~\"$instance\",schedule=~\"$schedule\"}, \"schedule\", \"none\", \"schedule\", \"^$\")[$__interval:] offset -$__interval)",
+              "format": "time_series",
+              "instant": false,
+              "legendFormat": "{{schedule}} - attempt",
+              "refId": "Attempted volume snapshot count"
+            }
+          ],
+          "title": "Volume snapshot count / $__interval",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prometheus_datasource}"
+          },
+          "description": "Success rate of volume snapshots.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "fixedColor": "#5794f2",
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "fillOpacity": 30,
+                "gradientMode": "opacity",
+                "lineInterpolation": "smooth",
+                "lineWidth": 2,
+                "showPoints": "never"
+              },
+              "max": 1,
+              "min": 0,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": []
+              },
+              "unit": "percentunit"
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byFrameRefID",
+                  "options": "Volume snapshot success rate / $__interval"
+                },
+                "properties": [
+                  {
+                    "id": "unit",
+                    "value": "percentunit"
+                  }
+                ]
+              }
+            ]
+          },
+          "gridPos": {
+            "h": 6,
+            "w": 8,
+            "x": 16,
+            "y": 39
+          },
+          "id": 21,
+          "options": {
+            "legend": {
+              "calcs": [],
+              "displayMode": "list"
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "pluginVersion": "v11.4.0",
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${prometheus_datasource}"
+              },
+              "expr": "increase(label_replace(velero_volume_snapshot_success_total{job=\"velero\",job=~\"$job\",cluster=~\"$cluster\",instance=~\"$instance\",schedule=~\"$schedule\"}, \"schedule\", \"none\", \"schedule\", \"^$\")[$__interval:] offset -$__interval) / clamp_min(increase(label_replace(velero_volume_snapshot_attempt_total{job=\"velero\",job=~\"$job\",cluster=~\"$cluster\",instance=~\"$instance\",schedule=~\"$schedule\"}, \"schedule\", \"none\", \"schedule\", \"^$\")[$__interval:] offset -$__interval),1)",
+              "format": "time_series",
+              "instant": false,
+              "legendFormat": "{{schedule}}",
+              "refId": "Volume snapshot success rate / $__interval"
+            }
+          ],
+          "title": "Volume snapshot success rate / $__interval",
+          "type": "timeseries"
+        }
+      ],
+      "refresh": "1m",
+      "schemaVersion": 39,
+      "tags": [
+        "velero"
+      ],
+      "templating": {
+        "list": [
+          {
+            "label": "Prometheus data source",
+            "name": "prometheus_datasource",
+            "query": "prometheus",
+            "regex": "",
+            "type": "datasource"
+          },
+          {
+            "allValue": ".+",
+            "datasource": {
+              "type": "prometheus",
+              "uid": "${prometheus_datasource}"
+            },
+            "includeAll": true,
+            "label": "Job",
+            "multi": true,
+            "name": "job",
+            "query": "label_values(velero_backup_success_total{job=\"velero\"}, job)",
+            "refresh": 2,
+            "sort": 1,
+            "type": "query"
+          },
+          {
+            "allValue": ".+",
+            "datasource": {
+              "type": "prometheus",
+              "uid": "${prometheus_datasource}"
+            },
+            "includeAll": true,
+            "label": "Cluster",
+            "multi": true,
+            "name": "cluster",
+            "query": "label_values(velero_backup_success_total{job=\"velero\",job=~\"$job\"}, cluster)",
+            "refresh": 2,
+            "sort": 1,
+            "type": "query"
+          },
+          {
+            "allValue": ".*",
+            "datasource": {
+              "type": "prometheus",
+              "uid": "${prometheus_datasource}"
+            },
+            "includeAll": true,
+            "label": "Instance",
+            "multi": true,
+            "name": "instance",
+            "query": "label_values(velero_backup_success_total{job=\"velero\",job=~\"$job\",cluster=~\"$cluster\"}, instance)",
+            "refresh": 2,
+            "sort": 1,
+            "type": "query"
+          },
+          {
+            "hide": 2,
+            "label": "Loki data source",
+            "name": "loki_datasource",
+            "query": "loki",
+            "regex": "",
+            "type": "datasource"
+          },
+          {
+            "allValue": ".*",
+            "datasource": {
+              "type": "prometheus",
+              "uid": "${prometheus_datasource}"
+            },
+            "includeAll": true,
+            "label": "Schedule",
+            "multi": true,
+            "name": "schedule",
+            "query": "label_values(velero_backup_attempt_total{job=\"velero\",job=~\"$job\",cluster=~\"$cluster\",instance=~\"$instance\"}, schedule)",
+            "refresh": 2,
+            "sort": 1,
+            "type": "query"
+          }
+        ]
+      },
+      "time": {
+        "from": "now-30m",
+        "to": "now"
+      },
+      "timezone": "",
+      "title": "Velero",
+      "uid": "velero"
+    }
+---
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaDashboard
+metadata:
+  name: velero
+  namespace: observability
+spec:
+  instanceSelector:
+    matchLabels:
+      grafanaInstance: main
+  folder: Backups
+  resyncPeriod: 1h
+  configMapRef:
+    name: velero
+    key: velero.json
+  variables:
+    - name: prometheus_datasource
+      value: victoriametrics
+    - name: loki_datasource
+      value: loki
