@@ -1,5 +1,6 @@
 # grafana-operator chart 5.26.0 dashboard (vendored, files/dashboard.json).
 # KSM queries point at the k8s-monitoring namespace and job; the chart default is monitoring-system/monitoring.
+# Cluster/job variables query the operator scrape job instead of the absent apiserver job.
 ---
 apiVersion: v1
 kind: ConfigMap
@@ -1347,13 +1348,13 @@ data:
               "text": "",
               "value": ""
             },
-            "definition": "label_values(up{job=\"apiserver\"},$k8sClusterLabelKey)",
+            "definition": "label_values(up{job=\"grafana-operator-metrics-service\"}, cluster)",
             "label": "K8s Cluster",
             "name": "cluster",
             "options": [],
             "query": {
               "qryType": 1,
-              "query": "label_values(up{job=\"apiserver\"},$k8sClusterLabelKey)",
+              "query": "label_values(up{job=\"grafana-operator-metrics-service\"}, cluster)",
               "refId": "PrometheusVariableQueryEditor-VariableQuery"
             },
             "refresh": 1,
@@ -1365,13 +1366,13 @@ data:
               "text": "grafana-operator-metrics-service",
               "value": "grafana-operator-metrics-service"
             },
-            "definition": "label_values(grafana_operator_grafana_api_requests{$k8sClusterLabelKey=\"$cluster\"},job)",
+            "definition": "label_values(up{job=\"grafana-operator-metrics-service\", cluster=\"$cluster\"}, job)",
             "label": "Scrape Job",
             "name": "job",
             "options": [],
             "query": {
               "qryType": 1,
-              "query": "label_values(grafana_operator_grafana_api_requests{$k8sClusterLabelKey=\"$cluster\"},job)",
+              "query": "label_values(up{job=\"grafana-operator-metrics-service\", cluster=\"$cluster\"}, job)",
               "refId": "PrometheusVariableQueryEditor-VariableQuery"
             },
             "refresh": 1,
@@ -1386,7 +1387,7 @@ data:
                 "$__all"
               ]
             },
-            "definition": "label_values(up{job=\"$job\", $k8sClusterLabelKey=\"$cluster\"},pod)",
+            "definition": "label_values(up{job=\"$job\", cluster=\"$cluster\"}, pod)",
             "includeAll": true,
             "label": "Pod",
             "multi": true,
@@ -1394,7 +1395,7 @@ data:
             "options": [],
             "query": {
               "qryType": 1,
-              "query": "label_values(up{job=\"$job\", $k8sClusterLabelKey=\"$cluster\"},pod)",
+              "query": "label_values(up{job=\"$job\", cluster=\"$cluster\"}, pod)",
               "refId": "PrometheusVariableQueryEditor-VariableQuery"
             },
             "refresh": 2,

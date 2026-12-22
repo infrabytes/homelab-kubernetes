@@ -16,3 +16,8 @@ spec:
   datasources:
     - inputName: DS_PROMXY
       datasourceName: victoriametrics
+  variables:
+    - name: namespace
+      value: openbao
+    - name: job
+      value: openbao
