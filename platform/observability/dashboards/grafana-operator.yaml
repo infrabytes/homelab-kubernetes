@@ -1435,7 +1435,7 @@ spec:
   instanceSelector:
     matchLabels:
       grafanaInstance: main
-  folder: Observability
+  folderRef: observability
   resyncPeriod: 59m
   configMapRef:
     name: grafana-operator

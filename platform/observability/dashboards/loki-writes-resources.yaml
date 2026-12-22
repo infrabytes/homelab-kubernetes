@@ -719,7 +719,7 @@ spec:
   instanceSelector:
     matchLabels:
       grafanaInstance: main
-  folder: Loki
+  folderRef: observability
   resyncPeriod: 59m
   configMapRef:
     name: loki-writes-resources
