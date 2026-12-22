@@ -9,7 +9,7 @@ spec:
       grafanaInstance: main
   allowCrossNamespaceImport: true
   folder: OpenBao
-  resyncPeriod: 1h
+  resyncPeriod: 59m
   configMapRef:
     name: openbao-dashboard
     key: dashboard.json

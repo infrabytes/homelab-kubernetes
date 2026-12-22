@@ -1436,7 +1436,7 @@ spec:
     matchLabels:
       grafanaInstance: main
   folder: Observability
-  resyncPeriod: 1h
+  resyncPeriod: 59m
   configMapRef:
     name: grafana-operator
     key: grafana-operator.json

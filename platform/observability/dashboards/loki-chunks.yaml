@@ -1280,7 +1280,7 @@ spec:
     matchLabels:
       grafanaInstance: main
   folder: Loki
-  resyncPeriod: 1h
+  resyncPeriod: 59m
   configMapRef:
     name: loki-chunks
     key: loki-chunks.json
