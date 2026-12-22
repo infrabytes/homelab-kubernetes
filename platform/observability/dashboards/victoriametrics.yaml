@@ -8875,7 +8875,7 @@ spec:
   instanceSelector:
     matchLabels:
       grafanaInstance: main
-  folder: Observability
+  folderRef: observability
   resyncPeriod: 1h
   configMapRef:
     name: victoriametrics
