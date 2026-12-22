@@ -126,6 +126,8 @@ spec:
         tlsConfig:
           caSecret:
             name: openbao-tls-ca
+          # Scrape targets are pod IPs; the serving cert SAN is the service DNS name.
+          serverName: openbao.openbao.svc
         labels:
           # k8s-monitoring's ServiceMonitor discovery selects this label.
           release: prometheus
