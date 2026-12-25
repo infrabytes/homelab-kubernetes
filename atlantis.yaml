@@ -25,7 +25,7 @@ projects:
     workflow: terragrunt
     apply_requirements: [mergeable, undiverged]
     terraform_distribution: opentofu
-    terraform_version: 1.13.12
+    terraform_version: 1.13.13
     execution_order_group: 1
     autoplan:
       when_modified: ["../env.hcl", "../root.hcl", "*.tf", "*.hcl", "modules/**/*.tf"]
@@ -35,7 +35,7 @@ projects:
     workflow: terragrunt
     apply_requirements: [mergeable, undiverged]
     terraform_distribution: opentofu
-    terraform_version: 1.13.12
+    terraform_version: 1.13.13
     execution_order_group: 2
     autoplan:
       when_modified: ["../env.hcl", "../root.hcl", "*.tf", "*.hcl"]
@@ -45,7 +45,7 @@ projects:
     workflow: terragrunt
     apply_requirements: [mergeable, undiverged]
     terraform_distribution: opentofu
-    terraform_version: 1.13.12
+    terraform_version: 1.13.13
     execution_order_group: 2
     autoplan:
       when_modified: ["../env.hcl", "../root.hcl", "*.tf", "*.hcl"]
@@ -55,7 +55,7 @@ projects:
     workflow: terragrunt
     apply_requirements: [mergeable, undiverged]
     terraform_distribution: opentofu
-    terraform_version: 1.13.12
+    terraform_version: 1.13.13
     execution_order_group: 3
     autoplan:
       when_modified: ["../env.hcl", "../root.hcl", "*.tf", "*.hcl"]
@@ -68,7 +68,7 @@ projects:
     workflow: terragrunt
     apply_requirements: [mergeable, undiverged]
     terraform_distribution: opentofu
-    terraform_version: 1.13.12
+    terraform_version: 1.13.13
     execution_order_group: 3
     autoplan:
       when_modified: ["../env.hcl", "../root.hcl", "*.tf", "*.hcl", "../argocd/tenants/tenants.json"]
@@ -80,7 +80,7 @@ projects:
     workflow: terragrunt
     apply_requirements: [mergeable, undiverged]
     terraform_distribution: opentofu
-    terraform_version: 1.13.12
+    terraform_version: 1.13.13
     execution_order_group: 4
     autoplan:
       when_modified: ["../env.hcl", "*.tf", "*.hcl"]
