@@ -68,6 +68,10 @@ openbao_kv:
             ACCESS_KEY_ID: ENC[AES256_GCM,data:Kn7Rl60kuLm5M77wOeLXBdtMKuU=,iv:rg6Y5oFp4dXnpOLzCOAHoZ0x8MroB/KTJWnEbyqIC04=,tag:UaV2zmHAxWdq5J7MroK5+g==,type:str]
             SECRET_ACCESS_KEY: ENC[AES256_GCM,data:zNEWgtpgq3HxhjLLMMm+8F765upXsK0hId9WHzjNMvv7LSs5H31Anuu7,iv:mBLOOh/irMKOlHhHqJo/y8nJK+iPZAl8lsySglJFGqw=,tag:hpEUR5Kp+9Yn8fMfkT7Nug==,type:str]
         mount: ENC[AES256_GCM,data:V0Y5GFyl,iv:P7u6ImhFzzhpRWJkLgkj2gZY4gc/TgQWvQUsaYlTxfc=,tag:swOatSZlPGNl4pykp7PqcA==,type:str]
+    cheat-sh:
+        mount: ENC[AES256_GCM,data:dUm/Rq4H,iv:Dr1vA0ZVxwxAjNyzzzyqPVHXpQeVGGb7Nh6m4lDUh0w=,tag:yOkSd7PLyWehocNZpiHpEg==,type:str]
+        data:
+            ghcr_dockerconfigjson: ENC[AES256_GCM,data:crPlc16WMqLKSxBZm7+B2Eraau4xDiB2swUkC/STsb3G+YfC7HGd63AoF9Zs+HE+tHWMo4nQhexOjqRo02B8YyANKJ0Y7SqW058U6ZeekLZzabunSnXEuWYCHn4/b56AoxPbkA0=,iv:iwVFsYw3IbHd2f2B+NMxfgkZ45zycOxMEh7Y6tB85mI=,tag:Kyfr8Ne3DAu+ONfTVXz9EQ==,type:str]
 sops:
     age:
         - enc: |
@@ -79,7 +83,7 @@ sops:
             sE/MG1c0iy2Fi9GaPX4mU95cnWdYhjtcD5kYtIZS9A9EX3fQRK9D0g==
             -----END AGE ENCRYPTED FILE-----
           recipient: age1vuqzg848y7pehvktd7cqus0g35k4zncdcc3m0uv8z7e86tlz7s3sjvfdz0
-    lastmodified: "2026-11-25T00:13:34Z"
-    mac: ENC[AES256_GCM,data:mSTrIB0vkpErV4Pb0zPi3dajUO7w7AZ7oJlSF4RoNOO6/DU/Bxj9eszJIXVFRdjlhKpKjNJR+x9cYpeOzbvZNGE2tgyNMyCI/SOM/svj/UR5/eIHqTSQzYULrfK8yKYTLVWqoA0foNWMNcT9n36UjQoaKrDVMAtxM67foDpd/rc=,iv:aMmA0RC3zuxhaIu8iFlQGXUi2h90oBIngg8P0zHCoas=,tag:OYarj984qExyvdbs0ae3YA==,type:str]
+    lastmodified: "2026-12-27T02:35:06Z"
+    mac: ENC[AES256_GCM,data:62JZv7uX7HV8lHZZtEyhQc+WVnECX2MPRZxeVxNwRxf2iLlA7mW4M4CZwbivQSPB7nL2P6MqJVIMBneV5AyPqst3+SuzJJ0dyaVnxrQ/Ebwzo+JlswsIAd/LJCjQHt3P8TK98ro/87fznoTuzCtnrhAgN019RmDu+LYs33v/F4M=,iv:DzRUogW4FatFWq3UMuGKde1rnusd+R+YaEvEscAVxs4=,tag:x1u5fmoOW6rVg3df2YXUxw==,type:str]
     unencrypted_suffix: _unencrypted
     version: 3.13.3

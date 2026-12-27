@@ -13,7 +13,7 @@ spec:
       labels:
         app: cheat-sh
     spec:
-      # Private GHCR; stage the pull credential outside Git.
+      # Private GHCR; ESO reconciles this credential from OpenBao.
       imagePullSecrets:
         - name: ghcr-pull
       automountServiceAccountToken: false

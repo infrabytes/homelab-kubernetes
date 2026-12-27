@@ -15,4 +15,10 @@ Dockerfile change:
 3. Update `deployment.yaml` to that tag in the same PR. Never reuse a tag for
    different content.
 
-The `ghcr-pull` Secret is staged in the `cheat-sh` namespace outside Git.
+## Registry credential
+
+ESO reconciles `ghcr-pull` from `secret/cheat-sh:ghcr_dockerconfigjson` through
+the namespaced `openbao-cheat-sh` store and the `eso-cheat-sh` role, which can
+read only that record. The value lives only in `infra/openbao-kv.sops.yaml`.
+The public OpenBao operator CA is copied into the namespace using the
+`platform/openbao` runbook.

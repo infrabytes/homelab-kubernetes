@@ -40,6 +40,7 @@ locals {
     alert-triage     = { sa = "alert-triage-eso", ns = "alert-triage", path = "alert-triage" }
     memory-rightsize = { sa = "memory-rightsize-eso", ns = "alert-triage", path = "memory-rightsize" }
     factory          = { sa = "factory-env", ns = "factory", path = "factory" }
+    cheat-sh         = { sa = "cheat-sh-eso", ns = "cheat-sh", path = "cheat-sh" }
   }
 }
 
