@@ -12,9 +12,6 @@ spec:
     metadata:
       labels:
         app: cheat-sh
-      annotations:
-        cheat.sh/upstream-revision: "git-daaf777ab6d56b9ab94bd5ad3111dcb0255cc46d"
-        cheat.sh/build-input: "sha256-20b7a99db956cc251b362940fde1100246c0bc9a6db0a0ea7455717a8524b7f4"
     spec:
       # Private GHCR; stage the pull credential outside Git.
       imagePullSecrets:
@@ -29,8 +26,8 @@ spec:
           type: RuntimeDefault
       containers:
         - name: cheat-sh
-          # Actual OCI digest pinned by the required image workflow.
-          image: ghcr.io/infrabytes/cheat.sh@sha256:a3415436da12765eb7d1523466b210ae1040a87f62b20c7f1dfd3ecdb5411709
+          # Immutable build tag; choose a new tag for every image change.
+          image: ghcr.io/infrabytes/cheat.sh:daaf777ab6d56b9ab94bd5ad3111dcb0255cc46d-r1
           imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false

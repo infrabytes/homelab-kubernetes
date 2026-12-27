@@ -34,36 +34,6 @@
   "customManagers": [
     {
       "customType": "regex",
-      "description": "Track the cheat.sh upstream annotation; the required image workflow builds the new input and pins the actual OCI digest before merge",
-      "managerFilePatterns": [
-        "/^apps\\/cheat-sh\\/deployment\\.yaml$/"
-      ],
-      "matchStrings": [
-        "cheat.sh/upstream-revision: \"git-(?<currentDigest>[a-f0-9]{40})\""
-      ],
-      "currentValueTemplate": "master",
-      "depNameTemplate": "chubin/cheat.sh",
-      "packageNameTemplate": "https://github.com/chubin/cheat.sh",
-      "datasourceTemplate": "git-refs",
-      "versioningTemplate": "exact"
-    },
-    {
-      "customType": "regex",
-      "description": "grcat is installed from a full upstream commit because Alpine packages no grc release; the required image workflow rebuilds and pins the new digest before merge",
-      "managerFilePatterns": [
-        "/^apps\\/cheat-sh\\/Dockerfile$/"
-      ],
-      "matchStrings": [
-        "ARG GRC_COMMIT=(?<currentDigest>[a-f0-9]{40})"
-      ],
-      "currentValueTemplate": "master",
-      "depNameTemplate": "garabik/grc",
-      "packageNameTemplate": "https://github.com/garabik/grc",
-      "datasourceTemplate": "git-refs",
-      "versioningTemplate": "exact"
-    },
-    {
-      "customType": "regex",
       "description": "mise version pinned via jdx/mise-action's version input in the pre-commit and tool-cache workflows (the four-digit year distinguishes it from the helm/kubectl/python version inputs in the same files)",
       "managerFilePatterns": [
         "/^\\.github\\/workflows\\/(pre-commit|warm-tool-cache)\\.ya?ml$/"
@@ -571,25 +541,17 @@
       "allowedVersions": "<1.15"
     },
     {
-      "description": "Automerge routine updates 3 days after release when the datasource reports a release timestamp: docker outside Docker Hub and git-tags carry none, and the default timestamp-required would hold every branch containing them pending forever.",
-      "matchUpdateTypes": [
-        "minor",
-        "patch",
-        "digest"
-      ],
-      "automerge": true,
-      "minimumReleaseAge": "3 days",
-      "minimumReleaseAgeBehaviour": "timestamp-optional"
-    },
-    {
-      "description": "The cheat.sh image workflow must publish a new upstream revision before Argo CD can deploy it; hold these updates for a human instead of allowing the routine digest automerge to win the race",
+      "description": "cheat.sh image tags are selected manually; Dockerfile changes must include a new Deployment tag in the same PR",
       "matchFileNames": [
-        "apps/cheat-sh/**"
+        "apps/cheat-sh/Dockerfile"
       ],
-      "automerge": false
+      "matchManagers": [
+        "dockerfile"
+      ],
+      "enabled": false
     },
     {
-      "description": "The cheat.sh upstream annotation is tracked by the custom manager; the image workflow, not Renovate, pins the actual OCI image digest",
+      "description": "The cheat.sh image uses a manual build tag rather than Renovate version ordering",
       "matchFileNames": [
         "apps/cheat-sh/deployment.yaml"
       ],
@@ -600,6 +562,17 @@
         "ghcr.io/infrabytes/cheat.sh"
       ],
       "enabled": false
+    },
+    {
+      "description": "Automerge routine updates 3 days after release when the datasource reports a release timestamp: docker outside Docker Hub and git-tags carry none, and the default timestamp-required would hold every branch containing them pending forever.",
+      "matchUpdateTypes": [
+        "minor",
+        "patch",
+        "digest"
+      ],
+      "automerge": true,
+      "minimumReleaseAge": "3 days",
+      "minimumReleaseAgeBehaviour": "timestamp-optional"
     },
     {
       "description": "Hold minor and major bumps for a human, except Renovate's own release stream: patch and digest automerge, while other behaviour changes wait for a merge click and get the label that starts breaking-change analysis. After the age rule on purpose: a later packageRule wins, and this one must not be undone by its automerge: true.",
