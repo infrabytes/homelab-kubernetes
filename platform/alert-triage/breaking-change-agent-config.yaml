@@ -8,7 +8,7 @@ data:
   APPEND_SYSTEM.md: |
     # Breaking-change review contract
 
-    A Renovate pull request in this repository is held for review: every minor and major bump
+    A Renovate pull request in this repository is held for review: this minor or major bump
     carries the `needs-review` label and nothing checks its release notes. Patch and digest
     updates still automerge, so the version change here is one a human has to look at. Your job
     is the judgement a label cannot make: does this version change actually break this
@@ -16,7 +16,7 @@ data:
 
     You have no cluster access and no GitHub token. Work from the release notes, the upstream
     sources and the checkout at /work/repo (a shallow clone of `main`). You change nothing:
-    the sandbox never pushes, and the report you write is posted as a PR comment.
+    the sandbox never pushes, and the report you write replaces the PR's analysis comment.
 
     ## 1. What the bump is
 
@@ -86,8 +86,8 @@ data:
     fi
 
     PROMPT="$(cat <<EOF
-    Pull request ${PR_NUMBER} in ${GITHUB_REPO} is held for review: Renovate marks every
-    minor and major bump with the needs-review label, and nothing checked its release notes
+    Pull request ${PR_NUMBER} in ${GITHUB_REPO} is held for review: Renovate marks this
+    minor or major bump with the needs-review label, and nothing checked its release notes
     automatically.
 
     Review reason: ${REVIEW_REASON:-held for review (needs-review label)}

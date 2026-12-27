@@ -552,10 +552,14 @@
       "minimumReleaseAgeBehaviour": "timestamp-optional"
     },
     {
-      "description": "Hold minor and major bumps for a human: patch and digest automerge, but anything that can change behaviour waits for a merge click and gets the label that starts the breaking-change analysis. After the age rule on purpose: a later packageRule wins, and this one must not be undone by its automerge: true.",
+      "description": "Hold minor and major bumps for a human, except Renovate's own release stream: patch and digest automerge, while other behaviour changes wait for a merge click and get the label that starts breaking-change analysis. After the age rule on purpose: a later packageRule wins, and this one must not be undone by its automerge: true.",
       "matchUpdateTypes": [
         "minor",
         "major"
+      ],
+      "matchPackageNames": [
+        "!ghcr.io/renovatebot/renovate",
+        "!renovatebot/pre-commit-hooks"
       ],
       "automerge": false,
       "addLabels": [
@@ -609,12 +613,13 @@
       "groupSlug": "kubernetes-version"
     },
     {
-      "description": "The self-hosted image and the pre-commit validator rev are the same Renovate release stream; bump both in one branch. Must stay below the file-based group rules, which set groupName for .github/** and .pre-commit-config.yaml and win by being later. minimumReleaseAge is off for the pair because only the hook reports a release timestamp: the 3-day gate would hold it back while the image (no timestamp, timestamp-optional) ran ahead, leaving the engine and its validator on different versions.",
+      "description": "The self-hosted image and the pre-commit validator rev are the same Renovate release stream; bump both in one branch. Must stay below the file-based group rules, which set groupName for .github/** and .pre-commit-config.yaml and win by being later. minimumReleaseAge is off for the pair because only the hook reports a release timestamp: the 3-day gate would hold it back while the image (no timestamp, timestamp-optional) ran ahead, leaving the engine and its validator on different versions. Automerge without needs-review or analysis, including major releases.",
       "matchPackageNames": [
         "ghcr.io/renovatebot/renovate",
         "renovatebot/pre-commit-hooks"
       ],
       "minimumReleaseAge": null,
+      "automerge": true,
       "groupName": "renovate",
       "groupSlug": "renovate"
     }

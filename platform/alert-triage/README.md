@@ -13,9 +13,10 @@ memory over 14 days, decides whether the request/limit should be raised, and ope
 request with the change (see [Memory rightsize](#memory-rightsize)).
 
 **breaking-change** starts when Renovate adds the `needs-review` label to a minor or major
-pull request (the bumps it does not automerge). The agent reads the upstream release notes,
-checks this repository for usage of whatever changed, and posts one comment on the PR saying
-whether it matters and what to do (see [Breaking-change review](#breaking-change-review)).
+pull request and when that held PR gets a new head. Renovate self-updates automerge without
+analysis. The agent reads the upstream release notes, checks this repository for usage of
+whatever changed, and updates one marked comment on the PR saying whether it matters and what
+to do (see [Breaking-change review](#breaking-change-review)).
 
 ```
 Grafana alertmanager ──webhook POST /grafana (Bearer)──► EventSource grafana-alerts
@@ -240,13 +241,14 @@ kubectl -n alert-triage logs -f sandbox/rightsize-manual-1
 
 ## Breaking-change review
 
-Renovate holds every minor and major bump for a human merge and labels it `needs-review`.
-That label is the whole gate: nothing reads the release notes, so for the many dependencies
-whose body only links to a changelog there is nothing to read. The sandbox answers the
-question that actually decides the merge: does this break *this* repository.
+Renovate holds every minor and major bump except its own release stream for a human merge
+and labels it `needs-review`. That label is the whole gate: nothing reads the release notes,
+so for the many dependencies whose body only links to a changelog there is nothing to read.
+The sandbox answers the question that actually decides the merge: does this break *this*
+repository.
 
 ```
-PR labeled needs-review ──► breaking-change-analysis (homelab-runner)
+PR label/new head ────────► breaking-change-analysis (homelab-runner)
                                           │ kubectl create
                                           ▼
                               SandboxClaim breaking-<pr>-<sha>
@@ -265,7 +267,7 @@ PR labeled needs-review ──► breaking-change-analysis (homelab-runner)
 The workflow, not the agent, owns the write: the sandbox holds no GitHub token and no
 cluster identity, so the worst a prompt-injected changelog can do is produce a wrong
 report. The runner's identity (`arc-runner`) is limited to claims and pod logs in this
-namespace — `breaking-change-claim` in `rbac.yaml`. The report is one comment:
+namespace — `breaking-change-claim` in `rbac.yaml`. The report replaces one marked comment:
 
 ```
 VERDICT: IMPACT | NO_IMPACT | UNKNOWN
@@ -279,10 +281,12 @@ WHAT TO DO: the key and its new value, or "approve and merge" and why
 a claim that could not be created or a run that outlived its six-minute wait, so a red gate
 never sits there unexplained.
 
-One claim per PR *and* head SHA: a rebase supersedes the run (the workflow's concurrency
-cancels it) and the new SHA gets its own claim, whose name also becomes the pod name. A
-review event keeps the SHA, so it starts no new analysis. The claim is deleted when the job
-ends; the TTL is the backstop for a cancelled job.
+One claim exists per PR *and* head SHA. Label events queue so Renovate's near-simultaneous
+labels cannot cancel the needed run. A new head cancels only that PR's analysis; before
+starting the replacement, the workflow deletes the previous claim so a cancelled runner
+cannot keep calling the model. The marked comment is patched only when the PR head still
+matches the report, so a stale run cannot overwrite a newer verdict. The claim is deleted
+when the job ends; new-head cleanup and the TTL are backstops for a cancelled job.
 
 Running one by hand is the same claim, with the gate verdict spelled out:
 

@@ -226,26 +226,29 @@ setup actions; the warming workflow keeps the cache warm.
 ## Dependency automerge
 
 Renovate automerges routine dependency PRs (see `renovate.json`): patch and digest
-updates merge themselves by squash once the release is at least 3 days old. Every
+updates merge themselves by squash once the release is at least 3 days old. The
+`renovate` group (the self-hosted engine and its pre-commit validator) also
+automerges, including majors, without `needs-review` or analysis. Every other
 minor and major bump is held — Renovate's own `automerge: false` plus a
-`needs-review` label — so it waits for one merge click. Infra PRs (`infra/**`) are
-the exception: Atlantis is their sole merger (plan → apply → squash-merge,
-apply-before-merge preserved), and the apply automation skips any PR carrying the
-hold label.
+`needs-review` label — so it waits for one merge click. Infra PRs (`infra/**`)
+use Atlantis as their sole merger (plan → apply → squash-merge, apply-before-merge
+preserved), and the apply automation skips any PR carrying the hold label.
 
 The two required checks on `main` are `pre-commit` and `preview` (the Argo CD diff
 from the PR preview workflow).
 
 A held PR also starts a sandboxed analysis of the bump
-(`platform/alert-triage/breaking-change-agent-config.yaml`), triggered by the
-`needs-review` label rather than by a status check
+(`platform/alert-triage/breaking-change-agent-config.yaml`) when it receives the
+`needs-review` label and when its head SHA changes
 (`.github/workflows/breaking-change-analysis.yaml`): the agent reads the release
 notes (following a link-only body to the real changelog), greps this repository
-for the setting, Helm value or API the change touches, and posts one PR comment
-with `VERDICT: IMPACT | NO_IMPACT | UNKNOWN`, what changed, whether this
-repository is exposed, and the concrete action. It never writes, and the PR still
-needs a human merge. A rebase or new push needs no re-analysis; re-adding the
-label starts one for the new head SHA.
+for the setting, Helm value or API the change touches, and updates one marked PR
+comment with `VERDICT: IMPACT | NO_IMPACT | UNKNOWN`, what changed, whether this
+repository is exposed, and the concrete action. A new push cancels only that
+PR's previous run and deletes its superseded claim before starting the replacement;
+the comment records the analyzed head and is not updated by a stale run. Renovate
+self-updates skip analysis. The agent never writes, and the PR still needs a human
+merge.
 
 Infra PRs get their apply comment on their own:
 `.github/workflows/renovate-atlantis-apply.yaml` runs
@@ -317,12 +320,13 @@ releases, not the merge path.
 
 `prHourlyLimit: 0` in `renovate.json` compensates for the daily schedule: the
 default of 2 would cap creation at ~2 PRs per day, while `prConcurrentLimit`
-(20) bounds open PRs. The default of 10 is too low now that every minor and
-major PR waits for a human: ten parked bumps would stop Renovate from creating
+(20) bounds open PRs. The default of 10 is too low now that most minor and
+major PRs wait for a human: ten parked bumps would stop Renovate from creating
 the patch PRs that merge themselves. The `renovate` group rule turns
 `minimumReleaseAge` off: only the pre-commit hook reports a release timestamp,
 so the 3-day gate would hold the validator back while the image (no timestamp)
-ran ahead, leaving the engine and its validator on different versions.
+ran ahead, leaving the engine and its validator on different versions. The same
+rule automerges the pair without analysis.
 
 One-time setup (App creation is web-UI only; repository permissions
 `Contents`, `Issues`, `Pull requests`, `Commit statuses` and `Checks` at
