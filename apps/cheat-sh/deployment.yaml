@@ -30,7 +30,7 @@ spec:
       containers:
         - name: cheat-sh
           # Actual OCI digest pinned by the required image workflow.
-          image: ghcr.io/infrabytes/cheat.sh@sha256:1d0c69d7c5a788fe24869c2d8ba656b1e9356d41b87d29d24c5277986f9e76b9
+          image: ghcr.io/infrabytes/cheat.sh@sha256:06cfae8f90f156339f635b84686df1dcdd4206080d6e88ed5b54429a958ba610
           imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false
