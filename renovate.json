@@ -34,7 +34,7 @@
   "customManagers": [
     {
       "customType": "regex",
-      "description": "The cheat.sh image tag is the upstream master commit; git-refs advances currentDigest and the image workflow builds that revision before the update PR can merge",
+      "description": "The cheat.sh image tag starts with the upstream master commit and ends with a manual build revision; git-refs advances only currentDigest and the required PR check builds the new tag before merge",
       "managerFilePatterns": [
         "/^apps\\/cheat-sh\\/deployment\\.yaml$/"
       ],
@@ -44,21 +44,6 @@
       "currentValueTemplate": "master",
       "depNameTemplate": "chubin/cheat.sh",
       "packageNameTemplate": "https://github.com/chubin/cheat.sh",
-      "datasourceTemplate": "git-refs",
-      "versioningTemplate": "exact"
-    },
-    {
-      "customType": "regex",
-      "description": "grcat is installed from a full upstream commit because Alpine packages no grc release; the image workflow rebuilds before this update can merge",
-      "managerFilePatterns": [
-        "/^apps\\/cheat-sh\\/Dockerfile$/"
-      ],
-      "matchStrings": [
-        "ARG GRC_COMMIT=(?<currentDigest>[a-f0-9]{40})"
-      ],
-      "currentValueTemplate": "master",
-      "depNameTemplate": "garabik/grc",
-      "packageNameTemplate": "https://github.com/garabik/grc",
       "datasourceTemplate": "git-refs",
       "versioningTemplate": "exact"
     },
@@ -598,6 +583,16 @@
       ],
       "matchDepNames": [
         "ghcr.io/infrabytes/cheat.sh"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "cheat.sh Dockerfile and grcat pins stay manual because every image change needs an explicit -rN tag and pod-annotation bump; only the upstream cheat.sh SHA is automated",
+      "matchFileNames": [
+        "apps/cheat-sh/Dockerfile"
+      ],
+      "matchManagers": [
+        "dockerfile"
       ],
       "enabled": false
     },

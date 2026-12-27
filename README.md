@@ -235,8 +235,10 @@ minor and major bump is held — Renovate's own `automerge: false` plus a
 use Atlantis as their sole merger (plan → apply → squash-merge, apply-before-merge
 preserved), and the apply automation skips any PR carrying the hold label.
 
-The two required checks on `main` are `pre-commit` and `preview` (the Argo CD diff
-from the PR preview workflow).
+The three required checks on `main` are `pre-commit`, `preview` (the Argo CD diff
+from the PR preview workflow), and `cheat-sh-image`. The last always runs on PRs,
+skips unrelated paths inside the job, and builds any missing content-versioned
+cheat.sh image before allowing a merge.
 
 A held PR also starts a sandboxed analysis of the bump
 (`platform/alert-triage/breaking-change-agent-config.yaml`) when it receives the

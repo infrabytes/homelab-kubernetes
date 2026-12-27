@@ -2,14 +2,10 @@ name: cheat.sh image
 
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - apps/cheat-sh/Dockerfile
-      - apps/cheat-sh/deployment.yaml
-      - .github/workflows/cheat-sh-image.yaml
+  pull_request:
 
 concurrency:
-  group: cheat-sh-image
+  group: cheat-sh-image-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: false
 
 permissions:
@@ -17,7 +13,7 @@ permissions:
   packages: write
 
 jobs:
-  build:
+  cheat-sh-image:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -25,44 +21,111 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: homelab
+          fetch-depth: 0
           persist-credentials: false
 
-      - name: Read upstream revision
-        id: upstream
+      - name: Validate image revision
+        id: revision
+        working-directory: homelab
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          REPOSITORY: ${{ github.repository }}
         run: |
           set -euo pipefail
-          revision=$(sed -n 's#^[[:space:]]*image: ghcr.io/infrabytes/cheat.sh:\([0-9a-f]\{40\}\)[[:space:]]*$#\1#p' homelab/apps/cheat-sh/deployment.yaml)
-          if [[ ! "$revision" =~ ^[0-9a-f]{40}$ ]]; then
-            echo "Expected one full upstream commit SHA in apps/cheat-sh/deployment.yaml" >&2
+          if [[ "$EVENT_NAME" == "pull_request" ]]; then
+            relevant=false
+            while IFS= read -r file; do
+              case "$file" in
+                apps/cheat-sh/Dockerfile|apps/cheat-sh/deployment.yaml|.github/workflows/cheat-sh-image.yaml)
+                  relevant=true
+                  ;;
+              esac
+            done < <(git diff --name-only "$BASE_SHA" HEAD)
+            if [[ "$relevant" == false ]]; then
+              echo "required=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            if [[ "$HEAD_REPO" != "$REPOSITORY" ]]; then
+              echo "Fork PRs cannot publish to infrabytes GHCR; a maintainer must push this branch." >&2
+              exit 1
+            fi
+          fi
+
+          image=$(sed -n 's#^[[:space:]]*image: ghcr.io/infrabytes/cheat.sh:\(.*\)$#\1#p' apps/cheat-sh/deployment.yaml)
+          if [[ ! "$image" =~ ^([0-9a-f]{40})-r([0-9]+)$ ]]; then
+            echo "Expected image tag <upstream-sha>-r<build-revision>" >&2
             exit 1
           fi
-          echo "revision=$revision" >> "$GITHUB_OUTPUT"
+          upstream="${BASH_REMATCH[1]}"
+          tag_revision="${BASH_REMATCH[2]}"
+          pod_revision=$(sed -n 's#^[[:space:]]*cheat.sh/build-revision: "\([0-9]\+\)"$#\1#p' apps/cheat-sh/deployment.yaml)
+          if [[ "$pod_revision" != "$tag_revision" ]]; then
+            echo "The pod build-revision annotation must match the image tag suffix" >&2
+            exit 1
+          fi
 
-      - name: Checkout upstream source
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: chubin/cheat.sh
-          ref: ${{ steps.upstream.outputs.revision }}
-          path: upstream
-          persist-credentials: false
+          if [[ "$EVENT_NAME" == "pull_request" ]] \
+             && git diff --name-only "$BASE_SHA" HEAD \
+               | grep -qxE 'apps/cheat-sh/Dockerfile|\.github/workflows/cheat-sh-image\.yaml'; then
+            base_image=$(git show "$BASE_SHA":apps/cheat-sh/deployment.yaml 2>/dev/null \
+              | sed -n 's#^[[:space:]]*image: ghcr.io/infrabytes/cheat.sh:\(.*\)$#\1#p' || true)
+            if [[ "$base_image" == "$image" ]]; then
+              echo "Dockerfile/workflow changes require a new -rN image tag and matching pod annotation" >&2
+              exit 1
+            fi
+          fi
 
-      - name: Add deployment Dockerfile
-        run: cp homelab/apps/cheat-sh/Dockerfile upstream/Dockerfile
+          {
+            echo "required=true"
+            echo "upstream=$upstream"
+            echo "tag=$image"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Log in to GHCR
+        if: steps.revision.outputs.required == 'true'
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Check whether image exists
+        id: existing
+        if: steps.revision.outputs.required == 'true'
+        run: |
+          if docker manifest inspect "ghcr.io/infrabytes/cheat.sh:${{ steps.revision.outputs.tag }}" >/dev/null 2>&1; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "found=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout upstream source
+        if: steps.revision.outputs.required == 'true' && steps.existing.outputs.found == 'false'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: chubin/cheat.sh
+          ref: ${{ steps.revision.outputs.upstream }}
+          path: upstream
+          persist-credentials: false
+
+      - name: Add deployment Dockerfile
+        if: steps.revision.outputs.required == 'true' && steps.existing.outputs.found == 'false'
+        run: cp homelab/apps/cheat-sh/Dockerfile upstream/Dockerfile
+
       - name: Build and push
+        if: steps.revision.outputs.required == 'true' && steps.existing.outputs.found == 'false'
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: upstream
           platforms: linux/amd64
           push: true
-          tags: ghcr.io/infrabytes/cheat.sh:${{ steps.upstream.outputs.revision }}
+          tags: ghcr.io/infrabytes/cheat.sh:${{ steps.revision.outputs.tag }}
           labels: |
             org.opencontainers.image.source=https://github.com/chubin/cheat.sh
-            org.opencontainers.image.revision=${{ steps.upstream.outputs.revision }}
+            org.opencontainers.image.revision=${{ steps.revision.outputs.upstream }}
+
+      - name: Verify published image
+        if: steps.revision.outputs.required == 'true'
+        run: docker manifest inspect "ghcr.io/infrabytes/cheat.sh:${{ steps.revision.outputs.tag }}" >/dev/null

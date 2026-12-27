@@ -19,6 +19,7 @@ RUN mkdir -p /root/.cheat.sh/log/ \
     && python3 lib/fetch.py fetch-all
 
 # Alpine has no grc package; grcat itself is a self-contained Python script.
+# Manual pin: bump the deployment's -rN image tag with every change here.
 ARG GRC_COMMIT=f4a579e08d356a3ea00a8c6fda7de84fff5f676a
 RUN apk add --update --no-cache \
       py3-jinja2 py3-flask bash gawk bc curl util-linux vim \
