@@ -541,6 +541,29 @@
       "allowedVersions": "<1.15"
     },
     {
+      "description": "cheat.sh image tags are selected manually; Dockerfile changes must include a new Deployment tag in the same PR",
+      "matchFileNames": [
+        "apps/cheat-sh/Dockerfile"
+      ],
+      "matchManagers": [
+        "dockerfile"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "The cheat.sh image uses a manual build tag rather than Renovate version ordering",
+      "matchFileNames": [
+        "apps/cheat-sh/deployment.yaml"
+      ],
+      "matchManagers": [
+        "kubernetes"
+      ],
+      "matchDepNames": [
+        "ghcr.io/infrabytes/cheat.sh"
+      ],
+      "enabled": false
+    },
+    {
       "description": "Automerge routine updates 3 days after release when the datasource reports a release timestamp: docker outside Docker Hub and git-tags carry none, and the default timestamp-required would hold every branch containing them pending forever.",
       "matchUpdateTypes": [
         "minor",

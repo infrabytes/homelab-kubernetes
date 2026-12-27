@@ -1,0 +1,19 @@
+# The host-network Gateway needs Cilium's ingress identity; cross-node
+# deliveries to this pod can arrive as remote-node.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: cheat-sh-allow-gateway-ingress
+  namespace: cheat-sh
+spec:
+  endpointSelector:
+    matchLabels:
+      app: cheat-sh
+  ingress:
+    - fromEntities:
+        - ingress
+        - remote-node
+      toPorts:
+        - ports:
+            - port: "8002"
+              protocol: TCP

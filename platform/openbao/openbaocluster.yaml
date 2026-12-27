@@ -82,6 +82,7 @@ spec:
                     - external-secrets-demo
                     - external-secrets
                     - factory
+                    - cheat-sh
                     - pdeu
         ports:
           - port: 8200
