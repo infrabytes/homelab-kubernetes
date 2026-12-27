@@ -14,7 +14,7 @@ spec:
         app: cheat-sh
       annotations:
         cheat.sh/upstream-revision: "git-daaf777ab6d56b9ab94bd5ad3111dcb0255cc46d"
-        cheat.sh/build-input: "sha256-05d02b507132786308e328c7e002781578e27c7d46c485780e21c1e3dbe07cd6"
+        cheat.sh/build-input: "sha256-20b7a99db956cc251b362940fde1100246c0bc9a6db0a0ea7455717a8524b7f4"
     spec:
       # Private GHCR; stage the pull credential outside Git.
       imagePullSecrets:
