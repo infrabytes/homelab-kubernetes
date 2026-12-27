@@ -23,8 +23,10 @@ spec:
                 enabled: true
                 name: headlamp-oidc
                 hasScopes: true
-          # Chart default would be cluster-admin; the pod only proxies the user's own requests.
+          # Explicit for chart 0.47: its null default omits the binding under Argo CD.
+          # The chart's role default is cluster-admin; the pod only proxies user requests.
           clusterRoleBinding:
+            create: true
             clusterRoleName: cluster-viewer
           podSecurityContext:
             runAsNonRoot: true
