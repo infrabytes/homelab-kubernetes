@@ -237,8 +237,8 @@ preserved), and the apply automation skips any PR carrying the hold label.
 
 The three required checks on `main` are `pre-commit`, `preview` (the Argo CD diff
 from the PR preview workflow), and `cheat-sh-image`. The last always runs on PRs,
-skips unrelated paths inside the job, and builds any missing content-versioned
-cheat.sh image before allowing a merge.
+skips unrelated paths inside the job, builds any missing cheat.sh candidate,
+and pins its actual OCI digest in the PR before allowing a merge.
 
 A held PR also starts a sandboxed analysis of the bump
 (`platform/alert-triage/breaking-change-agent-config.yaml`) when it receives the

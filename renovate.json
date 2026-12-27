@@ -34,16 +34,31 @@
   "customManagers": [
     {
       "customType": "regex",
-      "description": "The cheat.sh image tag starts with the upstream master commit and ends with a manual build revision; git-refs advances only currentDigest and the required PR check builds the new tag before merge",
+      "description": "Track the cheat.sh upstream annotation; the required image workflow builds the new input and pins the actual OCI digest before merge",
       "managerFilePatterns": [
         "/^apps\\/cheat-sh\\/deployment\\.yaml$/"
       ],
       "matchStrings": [
-        "image: ghcr\\.io/infrabytes/cheat\\.sh:(?<currentDigest>[a-f0-9]{40})"
+        "cheat.sh/upstream-revision: \"git-(?<currentDigest>[a-f0-9]{40})\""
       ],
       "currentValueTemplate": "master",
       "depNameTemplate": "chubin/cheat.sh",
       "packageNameTemplate": "https://github.com/chubin/cheat.sh",
+      "datasourceTemplate": "git-refs",
+      "versioningTemplate": "exact"
+    },
+    {
+      "customType": "regex",
+      "description": "grcat is installed from a full upstream commit because Alpine packages no grc release; the required image workflow rebuilds and pins the new digest before merge",
+      "managerFilePatterns": [
+        "/^apps\\/cheat-sh\\/Dockerfile$/"
+      ],
+      "matchStrings": [
+        "ARG GRC_COMMIT=(?<currentDigest>[a-f0-9]{40})"
+      ],
+      "currentValueTemplate": "master",
+      "depNameTemplate": "garabik/grc",
+      "packageNameTemplate": "https://github.com/garabik/grc",
       "datasourceTemplate": "git-refs",
       "versioningTemplate": "exact"
     },
@@ -574,7 +589,7 @@
       "automerge": false
     },
     {
-      "description": "The cheat.sh commit tag is tracked as a git-refs digest by the custom manager; Docker versioning deliberately ignores commit-hash tags",
+      "description": "The cheat.sh upstream annotation is tracked by the custom manager; the image workflow, not Renovate, pins the actual OCI image digest",
       "matchFileNames": [
         "apps/cheat-sh/deployment.yaml"
       ],
@@ -583,16 +598,6 @@
       ],
       "matchDepNames": [
         "ghcr.io/infrabytes/cheat.sh"
-      ],
-      "enabled": false
-    },
-    {
-      "description": "cheat.sh Dockerfile and grcat pins stay manual because every image change needs an explicit -rN tag and pod-annotation bump; only the upstream cheat.sh SHA is automated",
-      "matchFileNames": [
-        "apps/cheat-sh/Dockerfile"
-      ],
-      "matchManagers": [
-        "dockerfile"
       ],
       "enabled": false
     },
