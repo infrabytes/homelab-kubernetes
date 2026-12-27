@@ -2,18 +2,23 @@ name: breaking-change-analysis
 
 on:
   pull_request:
-    types: [labeled]
+    types: [labeled, synchronize]
 
 concurrency:
-  # Renovate adds both labels in one second; the group must queue, not cancel, the needs-review run.
+  # Label events queue so Renovate's near-simultaneous labels cannot cancel the needed run.
+  # A new head cancels only this PR's superseded analysis; other PRs are unaffected.
   group: breaking-change-analysis-${{ github.event.pull_request.number }}
+  cancel-in-progress: ${{ github.event.action == 'synchronize' }}
 
 jobs:
   breaking-change-analysis:
-    # Renovate's hold label is the trigger: every minor and major bump carries it
-    # (renovate.json), so the analysis runs on exactly the PRs a human must merge.
+    # Analyze the hold label and each new head while that label is present. Label events for
+    # other labels do not duplicate a run. Renovate self-updates automerge without analysis.
     if: >-
-      github.event.label.name == 'needs-review' &&
+      (github.event.action == 'synchronize' || github.event.label.name == 'needs-review') &&
+      contains(github.event.pull_request.labels.*.name, 'needs-review') &&
+      github.event.pull_request.head.ref != 'renovate/renovate' &&
+      !startsWith(github.event.pull_request.head.ref, 'renovate/renovate/') &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       startsWith(github.event.pull_request.head.ref, 'renovate/')
     # continue-on-error keeps a failed analysis from flipping the workflow_run
@@ -27,6 +32,7 @@ jobs:
     env:
       KUBECONFIG: ${{ github.workspace }}/.github/host-kubeconfig.yaml
       PR_NUMBER: ${{ github.event.pull_request.number }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
       # The claim name becomes the pod name; the SHA keeps a new push from colliding with a live run.
       CLAIM: breaking-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}
     steps:
@@ -52,7 +58,10 @@ jobs:
               "kind": "SandboxClaim",
               "metadata": {
                   "name": os.environ["CLAIM"],
-                  "labels": {"app.kubernetes.io/part-of": "breaking-change"},
+                  "labels": {
+                      "app.kubernetes.io/part-of": "breaking-change",
+                      "app.kubernetes.io/instance": f"breaking-{os.environ['PR_NUMBER']}",
+                  },
               },
               "spec": {
                   "warmPoolRef": {"name": "breaking-change"},
@@ -65,6 +74,10 @@ jobs:
               },
           }))
           PY
+          # Stop the previous head's model even if its cancelled runner could not clean up.
+          kubectl -n alert-triage delete sandboxclaim \
+            --selector "app.kubernetes.io/part-of=breaking-change,app.kubernetes.io/instance=breaking-${PR_NUMBER}" \
+            --ignore-not-found
           kubectl -n alert-triage apply -f /tmp/claim.json
 
       - name: Wait for the analysis
@@ -93,6 +106,8 @@ jobs:
           python3 - <<'PY'
           import json, os, re, urllib.request
 
+          marker = "<!-- breaking-change-analysis -->"
+          head = os.environ["HEAD_SHA"][:12]
           log = open("/tmp/sandbox.log", errors="replace").read()
           found = re.search(
               r"=== breaking-change report ===\n(.*?)\n=== end breaking-change report ===",
@@ -101,7 +116,8 @@ jobs:
           )
           if found:
               text = (
-                  "**Breaking-change analysis** (held for review)\n\n"
+                  f"{marker}\n"
+                  f"**Breaking-change analysis** (held for review, head `{head}`)\n\n"
                   f"{found.group(1).strip()}\n\n"
                   "_A read-only analysis of the upstream release notes against this repository. "
                   "The PR still needs a merge click._"
@@ -109,20 +125,60 @@ jobs:
           else:
               run = f"{os.environ['GITHUB_SERVER_URL']}/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
               text = (
-                  f"**Breaking-change analysis failed** (held for review) — "
+                  f"{marker}\n"
+                  f"**Breaking-change analysis failed** (held for review, head `{head}`) — "
                   f"the agent produced no verdict. Logs: {run}"
               )
-          req = urllib.request.Request(
-              f"{os.environ['GITHUB_API_URL']}/repos/{os.environ['GITHUB_REPOSITORY']}/issues/{os.environ['PR_NUMBER']}/comments",
-              data=json.dumps({"body": text[:60000]}).encode(),
-              method="POST",
-              headers={
-                  "Authorization": "Bearer " + os.environ["GITHUB_TOKEN"],
-                  "Accept": "application/vnd.github+json",
-              },
-          )
-          with urllib.request.urlopen(req) as resp:
-              print(f"comment posted: {resp.status}")
+          text = text[:60000]
+          headers = {
+              "Authorization": "Bearer " + os.environ["GITHUB_TOKEN"],
+              "Accept": "application/vnd.github+json",
+              "Content-Type": "application/json",
+          }
+
+          def api(url, method="GET", payload=None):
+              req = urllib.request.Request(
+                  url,
+                  data=json.dumps(payload).encode() if payload is not None else None,
+                  method=method,
+                  headers=headers,
+              )
+              with urllib.request.urlopen(req) as resp:
+                  return json.load(resp), resp.headers
+
+          base = f"{os.environ['GITHUB_API_URL']}/repos/{os.environ['GITHUB_REPOSITORY']}"
+          current_head = api(f"{base}/pulls/{os.environ['PR_NUMBER']}")[0]["head"]["sha"]
+          if current_head != os.environ["HEAD_SHA"]:
+              print(f"head moved to {current_head}; leaving the comment unchanged")
+              raise SystemExit(0)
+
+          url = f"{base}/issues/{os.environ['PR_NUMBER']}/comments?per_page=100"
+          comments = []
+          while url:
+              page, response_headers = api(url)
+              comments.extend(page)
+              url = next(
+                  (
+                      part.split(";")[0].strip().strip("<>")
+                      for part in response_headers.get("Link", "").split(",")
+                      if 'rel="next"' in part
+                  ),
+                  None,
+              )
+
+          def is_analysis(comment):
+              body = comment.get("body") or ""
+              return (comment.get("user") or {}).get("login") == "github-actions[bot]" and (
+                  marker in body or body.startswith("**Breaking-change analysis")
+              )
+
+          existing = next((comment for comment in reversed(comments) if is_analysis(comment)), None)
+          if existing:
+              api(existing["url"], method="PATCH", payload={"body": text})
+              print("comment updated:", existing["id"])
+          else:
+              api(f"{base}/issues/{os.environ['PR_NUMBER']}/comments", method="POST", payload={"body": text})
+              print("comment posted")
           PY
 
       - name: Remove the claim
