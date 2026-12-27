@@ -13,6 +13,9 @@ spec:
       labels:
         app: cheat-sh
     spec:
+      # Private GHCR; stage the pull credential outside Git.
+      imagePullSecrets:
+        - name: ghcr-pull
       automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
@@ -61,8 +64,15 @@ spec:
               mountPath: /tmp
             - name: log
               mountPath: /home/cheat/.cheat.sh/log
+            - name: spool
+              mountPath: /home/cheat/.cheat.sh/spool
       volumes:
         - name: tmp
-          emptyDir: {}
+          emptyDir:
+            sizeLimit: 64Mi
         - name: log
-          emptyDir: {}
+          emptyDir:
+            sizeLimit: 16Mi
+        - name: spool
+          emptyDir:
+            sizeLimit: 16Mi

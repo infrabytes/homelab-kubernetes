@@ -49,6 +49,21 @@
     },
     {
       "customType": "regex",
+      "description": "grcat is installed from a full upstream commit because Alpine packages no grc release; the image workflow rebuilds before this update can merge",
+      "managerFilePatterns": [
+        "/^apps\\/cheat-sh\\/Dockerfile$/"
+      ],
+      "matchStrings": [
+        "ARG GRC_COMMIT=(?<currentDigest>[a-f0-9]{40})"
+      ],
+      "currentValueTemplate": "master",
+      "depNameTemplate": "garabik/grc",
+      "packageNameTemplate": "https://github.com/garabik/grc",
+      "datasourceTemplate": "git-refs",
+      "versioningTemplate": "exact"
+    },
+    {
+      "customType": "regex",
       "description": "mise version pinned via jdx/mise-action's version input in the pre-commit and tool-cache workflows (the four-digit year distinguishes it from the helm/kubectl/python version inputs in the same files)",
       "managerFilePatterns": [
         "/^\\.github\\/workflows\\/(pre-commit|warm-tool-cache)\\.ya?ml$/"
