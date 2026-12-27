@@ -1,0 +1,16 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: cheat-sh-tls
+  namespace: gateway
+spec:
+  secretName: cheat-sh-tls
+  dnsNames:
+    - cheat.icaninto.space
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: letsencrypt-dns01
+  usages:
+    - digital signature
+    - key encipherment

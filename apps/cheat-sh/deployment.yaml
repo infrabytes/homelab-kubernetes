@@ -1,0 +1,68 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cheat-sh
+  namespace: cheat-sh
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: cheat-sh
+  template:
+    metadata:
+      labels:
+        app: cheat-sh
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: cheat-sh
+          # Upstream commit; the image workflow builds this exact revision.
+          image: ghcr.io/infrabytes/cheat.sh:daaf777ab6d56b9ab94bd5ad3111dcb0255cc46d
+          imagePullPolicy: Always
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          env:
+            - name: CHEATSH_CACHE_TYPE
+              value: "none"
+          resources:
+            # Initial estimate 2026-12-27: a local query run used about 48Mi.
+            # Re-derive from the first 14d of Grafana history.
+            requests:
+              cpu: 10m
+              memory: 64Mi
+            limits:
+              memory: 128Mi
+          ports:
+            - name: http
+              containerPort: 8002
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 20
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: log
+              mountPath: /home/cheat/.cheat.sh/log
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: log
+          emptyDir: {}

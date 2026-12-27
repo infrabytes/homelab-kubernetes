@@ -161,3 +161,16 @@ spec:
       allowedRoutes:
         namespaces:
           from: All
+    - name: cheat-sh-https
+      hostname: cheat.icaninto.space
+      port: 443
+      protocol: HTTPS
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: cheat-sh-tls
+            group: ""
+            kind: Secret
+      allowedRoutes:
+        namespaces:
+          from: All

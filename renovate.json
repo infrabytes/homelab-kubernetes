@@ -34,6 +34,21 @@
   "customManagers": [
     {
       "customType": "regex",
+      "description": "The cheat.sh image tag is the upstream master commit; git-refs advances currentDigest and the image workflow builds that revision before the update PR can merge",
+      "managerFilePatterns": [
+        "/^apps\\/cheat-sh\\/deployment\\.yaml$/"
+      ],
+      "matchStrings": [
+        "image: ghcr\\.io/infrabytes/cheat\\.sh:(?<currentDigest>[a-f0-9]{40})"
+      ],
+      "currentValueTemplate": "master",
+      "depNameTemplate": "chubin/cheat.sh",
+      "packageNameTemplate": "https://github.com/chubin/cheat.sh",
+      "datasourceTemplate": "git-refs",
+      "versioningTemplate": "exact"
+    },
+    {
+      "customType": "regex",
       "description": "mise version pinned via jdx/mise-action's version input in the pre-commit and tool-cache workflows (the four-digit year distinguishes it from the helm/kubectl/python version inputs in the same files)",
       "managerFilePatterns": [
         "/^\\.github\\/workflows\\/(pre-commit|warm-tool-cache)\\.ya?ml$/"
@@ -550,6 +565,26 @@
       "automerge": true,
       "minimumReleaseAge": "3 days",
       "minimumReleaseAgeBehaviour": "timestamp-optional"
+    },
+    {
+      "description": "The cheat.sh image workflow must publish a new upstream revision before Argo CD can deploy it; hold these updates for a human instead of allowing the routine digest automerge to win the race",
+      "matchFileNames": [
+        "apps/cheat-sh/**"
+      ],
+      "automerge": false
+    },
+    {
+      "description": "The cheat.sh commit tag is tracked as a git-refs digest by the custom manager; Docker versioning deliberately ignores commit-hash tags",
+      "matchFileNames": [
+        "apps/cheat-sh/deployment.yaml"
+      ],
+      "matchManagers": [
+        "kubernetes"
+      ],
+      "matchDepNames": [
+        "ghcr.io/infrabytes/cheat.sh"
+      ],
+      "enabled": false
     },
     {
       "description": "Hold minor and major bumps for a human, except Renovate's own release stream: patch and digest automerge, while other behaviour changes wait for a merge click and get the label that starts breaking-change analysis. After the age rule on purpose: a later packageRule wins, and this one must not be undone by its automerge: true.",
