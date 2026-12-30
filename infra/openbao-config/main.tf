@@ -41,6 +41,9 @@ locals {
     memory-rightsize = { sa = "memory-rightsize-eso", ns = "alert-triage", path = "memory-rightsize" }
     factory          = { sa = "factory-env", ns = "factory", path = "factory" }
     cheat-sh         = { sa = "cheat-sh-eso", ns = "cheat-sh", path = "cheat-sh" }
+    # ClusterSecretStore openbao-foodie (platform/external-secrets): the SA
+    # lives in external-secrets, not in the foodie namespace.
+    foodie           = { sa = "foodie-eso", ns = "external-secrets", path = "foodie" }
   }
 }
 
