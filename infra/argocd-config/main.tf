@@ -191,6 +191,15 @@ resource "argocd_project" "foodie" {
       group = "rbac.authorization.k8s.io"
       kind  = "RoleBinding"
     }
+
+    # ArgoCD validates the CreateNamespace sync task against the project's
+    # cluster-scoped whitelist; without this the foodie namespace creation is
+    # denied ("resource :Namespace is not permitted in project foodie").
+    # Kind-scoped only — no other cluster-scoped resource is permitted.
+    cluster_resource_whitelist {
+      group = ""
+      kind  = "Namespace"
+    }
   }
 }
 
