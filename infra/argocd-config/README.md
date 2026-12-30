@@ -79,3 +79,19 @@ blacklisted), the repo credential, and the `gurkerl` ApplicationSet (one
 Application per `deploy/<app>/` directory → namespace `gurkerl-<app>`).
 The PAT is a fine-grained bbayrakt token: repository access limited to the
 app repo, permission Contents:read.
+
+## First-party app repo (foodie)
+
+The foodie recipe agent deploys from its **private** repo the same way as
+gurkerl: URL + PAT in SOPS (`foodie_repo_url`, `foodie_pat`), a `foodie`
+AppProject (destination namespace `foodie`, namespaced resources only,
+Role/RoleBinding blacklisted), the repo credential, and the `foodie`
+ApplicationSet (one Application per `deploy/*` chart, automated sync into
+namespace `foodie`). The chart renders no Namespace (`namespace.create=false`;
+`CreateNamespace` owns it) and materializes its secrets via ESO from the
+`openbao-foodie` ClusterSecretStore (platform/external-secrets; role
+`eso-foodie` and the `secret/foodie` KV record from infra/openbao-config,
+values in `openbao_kv.foodie` in infra/openbao-kv.sops.yaml). `foodie_pat`
+is a fine-grained bbayrakt token with repository access limited to the
+foodie repo (Contents:read); the GHCR pull credential (Packages:read) lives
+separately in `openbao_kv.foodie.ghcr_dockerconfigjson`.

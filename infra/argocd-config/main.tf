@@ -153,3 +153,132 @@ resource "argocd_application_set" "gurkerl" {
     }
   }
 }
+
+# ---------------------------------------------------------------------------
+# foodie: the recipe-agent app repo (private). Same shape as gurkerl: URL and
+# credential from SOPS, project guardrails (namespaced resources only,
+# Role/RoleBinding blacklisted), one Application per deploy/* chart. The
+# chart renders no Namespace (namespace.create=false); CreateNamespace owns
+# it, so the project stays namespaced-only. Secrets come from the
+# openbao-foodie ClusterSecretStore (platform/external-secrets, PR #842).
+# ---------------------------------------------------------------------------
+resource "argocd_project" "foodie" {
+  metadata {
+    name      = "foodie"
+    namespace = "argocd"
+  }
+
+  spec {
+    description  = "foodie recipe agent (private repo; URL in SOPS)"
+    source_repos = [var.foodie_repo_url]
+
+    destination {
+      server    = "https://kubernetes.default.svc"
+      namespace = "foodie"
+    }
+
+    namespace_resource_whitelist {
+      group = "*"
+      kind  = "*"
+    }
+
+    namespace_resource_blacklist {
+      group = "rbac.authorization.k8s.io"
+      kind  = "Role"
+    }
+
+    namespace_resource_blacklist {
+      group = "rbac.authorization.k8s.io"
+      kind  = "RoleBinding"
+    }
+  }
+}
+
+resource "argocd_repository" "foodie" {
+  count = var.foodie_pat != "" ? 1 : 0
+
+  repo     = var.foodie_repo_url
+  username = "git"
+  password = var.foodie_pat
+  project  = argocd_project.foodie.metadata[0].name
+}
+
+resource "argocd_application_set" "foodie" {
+  metadata {
+    name      = "foodie"
+    namespace = "argocd"
+  }
+
+  spec {
+    generator {
+      git {
+        repo_url = var.foodie_repo_url
+        revision = "main"
+        directory {
+          path = "deploy/*"
+        }
+      }
+    }
+
+    template {
+      metadata {
+        name = "{{path.basename}}"
+      }
+      spec {
+        project = "foodie"
+        source {
+          repo_url        = var.foodie_repo_url
+          target_revision = "main"
+          path            = "{{path}}"
+          helm {
+            values = yamlencode({
+              namespace = { create = false }
+              eso = {
+                enabled   = true
+                storeName = "openbao-foodie"
+                storeKind = "ClusterSecretStore"
+              }
+              # Initial estimate (2026-12-30), no Grafana history yet; re-derive
+              # from the p95 window after two weeks. No CPU limit (convention).
+              agent = {
+                resources = {
+                  requests = { cpu = "100m", memory = "256Mi" }
+                  limits   = { cpu = null, memory = "1Gi" }
+                }
+              }
+              postgresql = {
+                storageClass = "longhorn"
+                # Initial estimate (2026-12-30), sized like factory-pg; re-measure
+                # after two weeks.
+                resources = {
+                  requests = { cpu = "50m", memory = "256Mi" }
+                  limits   = { memory = "512Mi" }
+                }
+                monitoring = { enablePodMonitor = true }
+              }
+            })
+          }
+        }
+        destination {
+          server    = "https://kubernetes.default.svc"
+          namespace = "foodie"
+        }
+        sync_policy {
+          automated {
+            prune     = true
+            self_heal = true
+          }
+          sync_options = ["ServerSideApply=true", "CreateNamespace=true"]
+          retry {
+            limit = "5"
+            backoff {
+              duration     = "30s"
+              max_duration = "5m"
+              factor       = "2"
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -33,3 +33,16 @@ variable "gurkerl_pat" {
   default     = ""
   sensitive   = true
 }
+
+variable "foodie_repo_url" {
+  description = "HTTPS URL of the private foodie app repo (Helm chart source). Value lives in SOPS; the URL never appears in public manifests."
+  type        = string
+  sensitive   = true
+}
+
+variable "foodie_pat" {
+  description = "Fine-grained GitHub PAT (bbayrakt account, contents:read on the foodie repo) for ArgoCD to clone it. Empty = repo credential not configured."
+  type        = string
+  default     = ""
+  sensitive   = true
+}
