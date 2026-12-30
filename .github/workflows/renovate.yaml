@@ -68,7 +68,4 @@ jobs:
           LOG_LEVEL: info
           RENOVATE_PLATFORM: github
           # Env-only global config: renovate.json stays the repository config instead of doubling as global config.
-          # The Factory Server app repo (infrabytes/factory) runs its own copy
-          # of this workflow with the same App — one engine per repo, never
-          # both, or they fight over the same renovate/* branches.
           RENOVATE_REPOSITORIES: ${{ github.repository }}
