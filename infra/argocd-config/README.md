@@ -69,25 +69,13 @@ Inputs come from `../env.hcl` (all unit inputs centralized there); no
 kubectl -n argocd get applicationset,application
 ```
 
-## Factory-managed app repo (gurkerl)
-
-The Factory agent deploys app manifests from a **private** repo. Its URL and
-credential live in SOPS (`gurkerl_repo_url`, `gurkerl_pat`) — the public
-homelab repo never names it. Terraform here creates the `gurkerl` AppProject
-(destinations `gurkerl-*`, namespaced resources only, Role/RoleBinding
-blacklisted), the repo credential, and the `gurkerl` ApplicationSet (one
-Application per `deploy/<app>/` directory → namespace `gurkerl-<app>`).
-The PAT is a fine-grained bbayrakt token: repository access limited to the
-app repo, permission Contents:read.
-
 ## First-party app repo (foodie)
 
-The foodie recipe agent deploys from its **private** repo the same way as
-gurkerl: URL + PAT in SOPS (`foodie_repo_url`, `foodie_pat`), a `foodie`
-AppProject (destination namespace `foodie`, namespaced resources only,
-Role/RoleBinding blacklisted), the repo credential, and the `foodie`
-ApplicationSet (one Application per `deploy/*` chart, automated sync into
-namespace `foodie`). The chart renders no Namespace (`namespace.create=false`;
+The foodie recipe agent deploys from its **private** repo: URL + PAT in SOPS
+(`foodie_repo_url`, `foodie_pat`), a `foodie` AppProject (destination
+namespace `foodie`, namespaced resources only, Role/RoleBinding blacklisted),
+the repo credential, and the `foodie` ApplicationSet (one Application per
+`deploy/*` chart, automated sync into namespace `foodie`). The chart renders no Namespace (`namespace.create=false`;
 `CreateNamespace` owns it) and materializes its secrets via ESO from the
 `openbao-foodie` ClusterSecretStore (platform/external-secrets; role
 `eso-foodie` and the `secret/foodie` KV record from infra/openbao-config,

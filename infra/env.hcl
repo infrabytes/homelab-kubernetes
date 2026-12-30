@@ -190,12 +190,8 @@ locals {
     # Used by the argocd provider when the local admin login is disabled
     # (SSO-only mode). Falls back to admin password while empty (bootstrap).
     argocd_tf_token = try(local.secrets.argocd_tf_token, "")
-    # Private Factory-managed app repo: URL + PAT both live in SOPS so the
-    # public repo never names it (gurkerl project/appset, see README).
-    gurkerl_repo_url = try(local.secrets.gurkerl_repo_url, "")
-    gurkerl_pat      = try(local.secrets.gurkerl_pat, "")
-    # Private foodie app repo (Helm chart source): URL + PAT in SOPS, same
-    # shape as gurkerl (foodie project/appset, see infra/argocd-config/README.md).
+    # Private foodie app repo (Helm chart source): URL + PAT in SOPS
+    # (foodie project/appset, see infra/argocd-config/README.md).
     foodie_repo_url = try(local.secrets.foodie_repo_url, "")
     foodie_pat      = try(local.secrets.foodie_pat, "")
   }
