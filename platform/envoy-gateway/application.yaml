@@ -1,0 +1,47 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: envoy-gateway
+  namespace: argocd
+spec:
+  project: default
+  sources:
+    - repoURL: docker.io/envoyproxy
+      chart: gateway-crds-helm
+      targetRevision: v1.10.1
+      helm:
+        releaseName: envoy-gateway-crds
+        values: |
+          crds:
+            gatewayAPI:
+              enabled: false
+              channel: standard
+            envoyGateway:
+              enabled: true
+    - repoURL: docker.io/envoyproxy
+      chart: gateway-helm
+      targetRevision: v1.10.1
+      helm:
+        releaseName: envoy-gateway
+        values: |
+          crds:
+            enabled: false
+          deployment:
+            envoyGateway:
+              # No usage history on Talos yet; initial estimate 2026-12-31, re-measure after two weeks.
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 128Mi
+                limits:
+                  memory: 192Mi
+  destination:
+    namespace: envoy-gateway-system
+    server: https://kubernetes.default.svc
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
