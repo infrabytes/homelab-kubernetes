@@ -57,6 +57,21 @@ openbao_kv:
             mistral_api_key: ENC[AES256_GCM,data:2yxgj36WQlNaBdlMAm5ClSamo+9aKBAj13brjOw3qRE8/tJN7J+rmJUvqbaH,iv:yBNLy5nZ4VBbLTlHks6brQ0ugFnLo44XbFHVdlMJsDI=,tag:dqtjCsryGj2GFwXL2mtLYQ==,type:str]
             ghcr_dockerconfigjson: ENC[AES256_GCM,data:vypNOltQjOkP+o/xaz4nwmDvmx1K5n91XkViuYscswfR4pvo6QQOXdsaQvAPx1JcEMqUU7USvxE7xdZFN9zcn3CjpCAJbCpm9om2KXD2y3rByAeX9hOBAINalhnNU3Ew52zSAEgPI11EQJS5ixnucFhDHxwGqozoJV/6EZq9nahOtuPQpxLWoA8DwOwoj56BTJN7O76y6U266VS43zXPF7JdL6wqKXzWfYQmvWHUvjLw,iv:+cpM3p7BjdLTv2IrCGk3hxDhtFCfarAeHbtNmToVbcg=,tag:LyZvciTfX24adDE2qDtWlw==,type:str]
         mount: ENC[AES256_GCM,data:D1eRN5sT,iv:nQjlkpEzBLKnWfYEE17cktIO3BlRnTahgdAciiOtU8Y=,tag:xzWUzjzBnUu5//K8EQ3RbA==,type:str]
+    windrunner-mariadb:
+        mount: ENC[AES256_GCM,data:mjVK4KtW,iv:702nlgiC43Xiyu0Hg/fjmUbjLhHGLRfagCeo2/Wbj/M=,tag:XQhzkWv9SGVjCW2QAbPoeA==,type:str]
+        data:
+            MYSQL_DATABASE: ENC[AES256_GCM,data:udJO62LixkCS,iv:/wCoiENtHWH34LckAsJHFGlrc4Fc02XoFmbkZxhlhO8=,tag:XNmnOMOaB6Le1AmKYvSVQA==,type:str]
+            MYSQL_PASSWORD: ENC[AES256_GCM,data:maqDVuGPjrGQ+dpaAsCNXx9RKXXsgCXondCrMMMwNm8=,iv:MYclxQ4CvMpa/sMamj9ojW17266PmwgvKnMaxPnMrho=,tag:Pi14H+ml6YWAYHIaBRc0wg==,type:str]
+            MYSQL_ROOT_PASSWORD: ENC[AES256_GCM,data:Z8k2c1g3VOO8NZrulSlsbz0inQ8GuWSO2gjBea+gmow=,iv:sww8X2H5n4TzMopY58UGAzVt6mQRCtez0V6I9KnQFXg=,tag:phQTiP1ODdu81mVshuwFqw==,type:str]
+            MYSQL_USER: ENC[AES256_GCM,data:zzlJCsB0Pv5X,iv:HUbxwqDjlVXTYIjtKLynSae/y4q8V3j4WMpV4jMX4kY=,tag:Kzu4egkG4uRXfpzi64A9og==,type:str]
+    windrunner-wireguard:
+        mount: ENC[AES256_GCM,data:oVEA0yxu,iv:NUYWNdvB6thmwT3Hi/WpTvE+HP9OWQ7hnTo7tcxi9O0=,tag:r2fd3wXukV8ajAJaIEmJXA==,type:str]
+        data:
+            PASSWORD_HASH: ENC[AES256_GCM,data:htq6T/liRXlNFPpjibA9YJFxqN0ITzwBH0ERE4K5YM/OimpEkldHt7BewIAyKascCbizUNb4u/MsEIzG0r1O,iv:DyhmX+OEO6mW0YEWTpU50Zjp1QfGzaDz3A/ZCPbNO8Q=,tag:nU9r4ztxDDmR09iLVReI6g==,type:str]
+    windrunner-cloudflare:
+        mount: ENC[AES256_GCM,data:psBBXXsq,iv:B5P/zgVR/ekb6GwU2ikWXqpwtLOwp1/uwtBX93OJ8os=,tag:8knGKLKsk+Thu8rH1Jaihg==,type:str]
+        data:
+            api_token: ENC[AES256_GCM,data:w3Hkx0dJFhycFvXHoTcuqaSyA3fZ0yZfadlULyRuRjyVOZ2As2vEww==,iv:pZ0AirpJBDt2/I6jeogP5aHfTYhNh7NR4JQJHzeNwY0=,tag:qS8L7qPyeBmjx5mco4pSew==,type:str]
 sops:
     age:
         - enc: |
@@ -68,7 +83,7 @@ sops:
             iLx6Bm51hWHUwzK+vYoCafQEjh8TuU6YY2IZTNshxtS0UHbZOJEWvw==
             -----END AGE ENCRYPTED FILE-----
           recipient: age1vuqzg848y7pehvktd7cqus0g35k4zncdcc3m0uv8z7e86tlz7s3sjvfdz0
-    lastmodified: "2026-12-30T17:51:53Z"
-    mac: ENC[AES256_GCM,data:L2I9nhPrfANrKQ996tKeNNv1acVAmmymSrljOjrJ+tHHYsWrhJ4GScUIcEEby+25CBGHFjoplh68povg8S+x9Dnzb7SPF+Wws+FcmaE0OJDxbL9eZQuNwh0w9BUkju+TpbCMA+FWHYbFu7qG1zQ6VCr6teeYIb4x1F0CTKT9sYQ=,iv:DeTuZl0+Y4BzL/CGXbA9BV0QxH0/obsF354Fr6uo8JE=,tag:n1fAhqbQHucd2opwo0abGA==,type:str]
+    lastmodified: "2026-12-31T19:38:04Z"
+    mac: ENC[AES256_GCM,data:nczaocZUYSveosYY9PCGZGSBcNponbhLAiXRr/H3DBFS8PqMzXRl0Ud5Zp7eZmSbpsIKneTXD1clCeJYRTnTEuGUlXJjak/bdudorJtRbkgQcR7LusxhyoPF8XDdRYlIz+UE00lEi5WcZt7zrYFAIwQBGO1zPGcRSP+oSZleRKE=,iv:QIddH9GdXTlUca20jbQVgHqY2Mdt5JYoYDo3YPWXZVE=,tag:ER1CfznrIXZr1s5EaPUH/A==,type:str]
     unencrypted_suffix: _unencrypted
     version: 3.13.3
