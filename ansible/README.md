@@ -166,7 +166,10 @@ stages the `atlantis-env` Secret from `~/appdata/atlantis/atlantis.env`, renders
 the `seaweedfs-s3-config` Secret from `infra/secrets.sops.yaml`, creates the
 `argocd-manager` service account with a non-expiring token, and renders the
 ArgoCD cluster registration to `~/appdata/atlantis/cluster-windrunner.yaml`.
-Applying that manifest to the Talos cluster and both SWAG cutovers are manual;
+The play also writes `/etc/rancher/k3s/config.yaml` to allow the two WireGuard
+pod sysctls (`net.ipv4.conf.all.src_valid_mark`, `net.ipv4.ip_forward`) in
+kubelet (the minimal host-level exception for wg-easy); a config change
+notifies a k3s restart. Applying that manifest to the Talos cluster and both SWAG cutovers are manual;
 see the root README's
 [Atlantis management cluster](../README.md#atlantis-management-cluster-k3s).
 

@@ -67,6 +67,18 @@
           {{ atlantis_env_file }} must exist and be owned by {{ windrunner_user }}, and
           ports 6443/8472/30414 must be free while k3s is not yet installed.
 
+    - name: Allow the WireGuard unprivileged sysctls in kubelet
+      ansible.builtin.copy:
+        dest: /etc/rancher/k3s/config.yaml
+        owner: root
+        group: root
+        mode: "0600"
+        content: |
+          kubelet-arg:
+            - allowed-unsafe-sysctls=net.ipv4.conf.all.src_valid_mark,net.ipv4.ip_forward
+      notify: Restart k3s
+      when: not ansible_check_mode
+
     - name: Install or upgrade k3s
       ansible.builtin.shell:
         cmd: set -euo pipefail; curl -sfL https://get.k3s.io | sh -
@@ -182,3 +194,9 @@
     - name: External Secrets namespace and OpenBao AppRole Secret
       ansible.builtin.include_tasks: tasks/windrunner-k3s/external-secrets.yml
       tags: [windrunner-eso]
+
+  handlers:
+    - name: Restart k3s
+      ansible.builtin.systemd:
+        name: k3s
+        state: restarted
