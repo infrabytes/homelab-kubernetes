@@ -26,6 +26,11 @@ spec:
       name: homelab
       namespace: gateway
       sectionName: http
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: homelab
+      namespace: gateway
+      sectionName: edge-http
   hostnames:
     - argocd.icaninto.space
   rules:

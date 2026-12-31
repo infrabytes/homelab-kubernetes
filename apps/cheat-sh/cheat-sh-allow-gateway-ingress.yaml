@@ -1,5 +1,4 @@
-# The host-network Gateway needs Cilium's ingress identity; cross-node
-# deliveries to this pod can arrive as remote-node.
+# Standalone Envoy Gateway proxy pods reach cheat-sh on port 8002.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -10,13 +9,6 @@ spec:
     matchLabels:
       app: cheat-sh
   ingress:
-    - fromEntities:
-        - ingress
-        - remote-node
-      toPorts:
-        - ports:
-            - port: "8002"
-              protocol: TCP
     - fromEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: envoy-gateway-system
