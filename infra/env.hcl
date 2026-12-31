@@ -61,7 +61,7 @@ locals {
 
     # kubernetes_version also pins the windrunner k3s management cluster (ansible/windrunner-k3s.yml).
     talos_version            = "v1.15.0"
-    kubernetes_version       = "1.37.4"
+    kubernetes_version       = "1.38.0"
     cilium_chart_version     = "1.20.6"
     gateway_api_crds_version = "v1.7.1"
 
