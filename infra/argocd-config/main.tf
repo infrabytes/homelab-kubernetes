@@ -183,3 +183,104 @@ resource "argocd_application_set" "foodie" {
     }
   }
 }
+
+resource "argocd_project" "windrunner_apps" {
+  metadata {
+    name      = "windrunner-apps"
+    namespace = "argocd"
+  }
+
+  spec {
+    description  = "windrunner migrated Compose applications (private repo; URL in SOPS)"
+    source_repos = [var.windrunner_apps_repo_url]
+
+    destination {
+      server    = "https://192.168.0.23:6443"
+      namespace = "*"
+    }
+
+    namespace_resource_whitelist {
+      group = "*"
+      kind  = "*"
+    }
+
+    namespace_resource_blacklist {
+      group = "rbac.authorization.k8s.io"
+      kind  = "Role"
+    }
+
+    namespace_resource_blacklist {
+      group = "rbac.authorization.k8s.io"
+      kind  = "RoleBinding"
+    }
+
+    cluster_resource_whitelist {
+      group = ""
+      kind  = "Namespace"
+    }
+  }
+}
+
+resource "argocd_repository" "windrunner_apps" {
+  count = var.windrunner_apps_pat != "" ? 1 : 0
+
+  repo     = var.windrunner_apps_repo_url
+  username = "git"
+  password = var.windrunner_apps_pat
+  project  = argocd_project.windrunner_apps.metadata[0].name
+}
+
+resource "argocd_application_set" "windrunner_apps" {
+  metadata {
+    name      = "windrunner-apps"
+    namespace = "argocd"
+  }
+
+  spec {
+    generator {
+      git {
+        repo_url = var.windrunner_apps_repo_url
+        revision = "main"
+        directory {
+          path = "apps/*"
+        }
+      }
+    }
+
+    template {
+      metadata {
+        name = "{{path.basename}}"
+      }
+      spec {
+        project = "windrunner-apps"
+        source {
+          repo_url        = var.windrunner_apps_repo_url
+          target_revision = "main"
+          path            = "{{path}}"
+          directory {
+            recurse = true
+          }
+        }
+        destination {
+          server    = "https://192.168.0.23:6443"
+          namespace = "{{path.basename}}"
+        }
+        sync_policy {
+          automated {
+            prune     = true
+            self_heal = true
+          }
+          sync_options = ["CreateNamespace=true"]
+          retry {
+            limit = "5"
+            backoff {
+              duration     = "30s"
+              max_duration = "5m"
+              factor       = "2"
+            }
+          }
+        }
+      }
+    }
+  }
+}

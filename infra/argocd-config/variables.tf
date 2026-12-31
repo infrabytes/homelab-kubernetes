@@ -33,3 +33,16 @@ variable "foodie_pat" {
   default     = ""
   sensitive   = true
 }
+
+variable "windrunner_apps_repo_url" {
+  description = "HTTPS URL of the private windrunner application repo (Git directory source). Value lives in SOPS; the URL never appears in public manifests."
+  type        = string
+  sensitive   = true
+}
+
+variable "windrunner_apps_pat" {
+  description = "Fine-grained GitHub PAT (bbayrakt account, contents:read on the windrunner-apps repo) for ArgoCD to clone it. Empty = repo credential not configured."
+  type        = string
+  default     = ""
+  sensitive   = true
+}

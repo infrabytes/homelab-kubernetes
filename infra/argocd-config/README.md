@@ -83,3 +83,19 @@ values in `openbao_kv.foodie` in infra/openbao-kv.sops.yaml). `foodie_pat`
 is a fine-grained bbayrakt token with repository access limited to the
 foodie repo (Contents:read); the GHCR pull credential (Packages:read) lives
 separately in `openbao_kv.foodie.ghcr_dockerconfigjson`.
+
+## Windrunner application repo
+
+The Compose workloads migrated from windrunner deploy from the private
+`bbayrakt/homelab-apps` repository: URL + PAT in SOPS
+(`windrunner_apps_repo_url`, `windrunner_apps_pat`), a `windrunner-apps`
+AppProject (destination server `https://192.168.0.23:6443`, any namespace,
+namespaced resources only, Role/RoleBinding blacklisted, Namespace allowed for
+`CreateNamespace`), the repo credential, and the `windrunner-apps`
+ApplicationSet (Git directory generator over `apps/*`, one Application per
+namespace directory, destination namespace taken from the directory name,
+automated sync into the registered `windrunner` k3s cluster). The private repo
+holds only migrated application manifests; PVs, controllers,
+ClusterSecretStores and other cluster-scoped resources stay in this repository.
+`windrunner_apps_pat` is a fine-grained bbayrakt token with Contents:read on
+that repository.
