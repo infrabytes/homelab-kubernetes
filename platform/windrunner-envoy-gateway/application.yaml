@@ -26,6 +26,10 @@ spec:
         values: |
           crds:
             enabled: false
+          config:
+            envoyGateway:
+              extensionApis:
+                enableBackend: true
           deployment:
             envoyGateway:
               # No windrunner metrics history yet; initial estimate 2026-12-31, re-measure after two weeks.

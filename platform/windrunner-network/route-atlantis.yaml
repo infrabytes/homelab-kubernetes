@@ -24,6 +24,7 @@ spec:
         - group: ""
           kind: Service
           name: atlantis
+          namespace: atlantis
           port: 80
           weight: 1
 ---
@@ -52,6 +53,7 @@ spec:
         - group: ""
           kind: Service
           name: atlantis
+          namespace: atlantis
           port: 80
           weight: 1
 ---
