@@ -174,3 +174,21 @@ spec:
       allowedRoutes:
         namespaces:
           from: All
+    - name: qbittorrent-peer-tcp
+      port: 22548
+      protocol: TCP
+      allowedRoutes:
+        namespaces:
+          from: All
+    - name: qbittorrent-peer-udp
+      port: 22548
+      protocol: UDP
+      allowedRoutes:
+        namespaces:
+          from: All
+    - name: wireguard-udp
+      port: 51820
+      protocol: UDP
+      allowedRoutes:
+        namespaces:
+          from: All
