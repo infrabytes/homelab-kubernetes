@@ -1,0 +1,62 @@
+apiVersion: longhorn.io/v1beta2
+kind: Node
+metadata:
+  name: talos-worker-1
+  namespace: longhorn-system
+spec:
+  allowScheduling: true
+  disks:
+    default-disk-082000000000:
+      allowScheduling: true
+      diskDriver: ""
+      diskType: filesystem
+      evictionRequested: false
+      path: /var/mnt/longhorn
+      storageReserved: 0
+      tags: []
+  evictionRequested: false
+  instanceManagerCPURequest: 0
+  name: talos-worker-1
+  tags: []
+---
+apiVersion: longhorn.io/v1beta2
+kind: Node
+metadata:
+  name: talos-worker-2
+  namespace: longhorn-system
+spec:
+  allowScheduling: true
+  disks:
+    default-disk-082000000000:
+      allowScheduling: true
+      diskDriver: ""
+      diskType: filesystem
+      evictionRequested: false
+      path: /var/mnt/longhorn
+      storageReserved: 0
+      tags: []
+  evictionRequested: false
+  instanceManagerCPURequest: 0
+  name: talos-worker-2
+  tags: []
+---
+apiVersion: longhorn.io/v1beta2
+kind: Node
+metadata:
+  name: talos-worker-3
+  namespace: longhorn-system
+spec:
+  allowScheduling: true
+  disks:
+    default-disk-082000000000:
+      allowScheduling: true
+      diskDriver: ""
+      diskType: filesystem
+      evictionRequested: false
+      path: /var/mnt/longhorn
+      storageReserved: 0
+      tags: []
+  evictionRequested: false
+  instanceManagerCPURequest: 0
+  name: talos-worker-3
+  tags: []
