@@ -216,10 +216,11 @@ locals {
 #
 # client, not direct: direct mode requires a client_nonce on auth_url that the
 # Web UI never sends, so the OIDC login form 400s ("Invalid role").
+# ignore_absent_fields: role reads return server defaults and leftover keys, so the full read-back never matches data_json.
 resource "vault_generic_endpoint" "tenant_sso" {
-  for_each     = local.tenant_sso
-  path         = "auth/oidc/role/sso-${each.key}"
-  disable_read = false
+  for_each             = local.tenant_sso
+  path                 = "auth/oidc/role/sso-${each.key}"
+  ignore_absent_fields = true
   data_json = jsonencode({
     role_type             = "oidc"
     user_claim            = "preferred_username"
