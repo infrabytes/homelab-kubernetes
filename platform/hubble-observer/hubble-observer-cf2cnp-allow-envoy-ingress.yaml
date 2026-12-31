@@ -1,0 +1,20 @@
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: hubble-observer-cf2cnp-allow-envoy-ingress
+  namespace: hubble-observer
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/instance: hubble-observer
+      app.kubernetes.io/name: cf2cnp
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+            k8s:gateway.envoyproxy.io/owning-gateway-name: homelab
+            k8s:gateway.envoyproxy.io/owning-gateway-namespace: gateway
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP

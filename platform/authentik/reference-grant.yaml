@@ -17,6 +17,15 @@ spec:
     - group: gateway.networking.k8s.io
       kind: HTTPRoute
       namespace: hubble-observer
+    - group: gateway.envoyproxy.io
+      kind: SecurityPolicy
+      namespace: kube-system
+    - group: gateway.envoyproxy.io
+      kind: SecurityPolicy
+      namespace: longhorn-system
+    - group: gateway.envoyproxy.io
+      kind: SecurityPolicy
+      namespace: hubble-observer
   to:
     - group: ""
       kind: Service

@@ -1,0 +1,25 @@
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: hubble-ui
+  namespace: kube-system
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: hubble-ui
+  extAuth:
+    headersToExtAuth:
+      - cookie
+      - user-agent
+      - x-forwarded-for
+      - x-forwarded-host
+      - x-forwarded-proto
+    http:
+      path: /outpost.goauthentik.io/auth/envoy
+      backendRefs:
+        - group: ""
+          kind: Service
+          name: authentik-server
+          namespace: authentik
+          port: 80
