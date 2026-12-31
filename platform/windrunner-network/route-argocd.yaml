@@ -3,8 +3,6 @@ kind: HTTPRoute
 metadata:
   name: argocd-edge
   namespace: gateway
-  annotations:
-    external-dns.kubernetes.io/target: "213.255.219.230"
 spec:
   parentRefs:
     - group: gateway.networking.k8s.io

@@ -4,7 +4,7 @@ metadata:
   name: seaweedfs-s3
   namespace: gateway
   annotations:
-    external-dns.kubernetes.io/target: "192.168.0.23"
+    external-dns.kubernetes.io/controller: "manual-dns"
 spec:
   parentRefs:
     - group: gateway.networking.k8s.io
@@ -33,7 +33,7 @@ metadata:
   name: seaweedfs-admin
   namespace: gateway
   annotations:
-    external-dns.kubernetes.io/target: "192.168.0.23"
+    external-dns.kubernetes.io/controller: "manual-dns"
 spec:
   parentRefs:
     - group: gateway.networking.k8s.io
@@ -62,7 +62,7 @@ metadata:
   name: seaweedfs-admin-outpost
   namespace: gateway
   annotations:
-    external-dns.kubernetes.io/target: "192.168.0.23"
+    external-dns.kubernetes.io/controller: "manual-dns"
 spec:
   parentRefs:
     - group: gateway.networking.k8s.io
