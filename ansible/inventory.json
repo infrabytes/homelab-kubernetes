@@ -25,7 +25,7 @@
             "cores": 4,
             "memory": 14336,
             "disk_size": 80,
-            "longhorn_disk_size": 73,
+            "longhorn_disk_size": 100,
             "swap_disk_size": 4,
             "node_labels": {
               "node.longhorn.io/create-default-disk": "true"
@@ -49,7 +49,7 @@
             "cores": 4,
             "memory": 14336,
             "disk_size": 80,
-            "longhorn_disk_size": 73,
+            "longhorn_disk_size": 100,
             "swap_disk_size": 4,
             "node_labels": {
               "node.longhorn.io/create-default-disk": "true"
@@ -73,7 +73,7 @@
             "cores": 4,
             "memory": 14336,
             "disk_size": 80,
-            "longhorn_disk_size": 73,
+            "longhorn_disk_size": 100,
             "swap_disk_size": 4,
             "node_labels": {
               "node.longhorn.io/create-default-disk": "true"
