@@ -1,7 +1,6 @@
 ---
-# The operator's NetworkPolicy cannot name the Cilium Gateway's envoy: it is
-# host-network and carries the reserved `ingress` identity, which no
-# namespaceSelector peer can match. Without this CNP, the Gateway → 8200 path
+# The operator's NetworkPolicy cannot match the standalone Envoy Gateway proxy
+# pods by namespace; without this CNP the Gateway -> 8200 path
 # (bao.icaninto.space) is dropped. Everything else is spec.network in
 # openbaocluster.yaml.
 apiVersion: cilium.io/v2
@@ -15,12 +14,6 @@ spec:
       app.kubernetes.io/name: openbao
       app.kubernetes.io/instance: openbao
   ingress:
-    - fromEntities:
-        - ingress
-      toPorts:
-        - ports:
-            - port: "8200"
-              protocol: TCP
     - fromEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: envoy-gateway-system

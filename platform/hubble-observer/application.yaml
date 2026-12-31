@@ -61,8 +61,8 @@ spec:
             securityContext:
               seccompProfile:
                 type: RuntimeDefault
-            # The chart's route takes no filters and this one needs the authentik ExternalAuth
-            # filter, so cf2cnp-httproute.yaml in this folder owns the route instead.
+            # The chart's route takes no filters; the authentik SecurityPolicy lives in
+            # security-policy.yaml, so cf2cnp-httproute.yaml owns the route instead.
             httpRoute:
               enabled: false
             # Sizing baseline 2026-08-27..09-10 (Grafana Cloud, 13d22h): memory request = p95
@@ -76,11 +76,11 @@ spec:
           ciliumNetworkPolicy:
             enabled: true
             cf2cnp:
-              # The Gateway's envoy carries the reserved ingress identity; without it the cf2cnp route would be dropped.
+              # Standalone Envoy Gateway proxy pods are cluster pods; the explicit
+              # selector allow lives in hubble-observer-cf2cnp-allow-envoy-ingress.yaml.
               ingressFromEntities:
                 - cluster
                 - world
-                - ingress
     - repoURL: https://github.com/infrabytes/homelab-kubernetes
       targetRevision: main
       path: platform/hubble-observer
