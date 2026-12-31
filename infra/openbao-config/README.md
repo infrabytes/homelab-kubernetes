@@ -21,6 +21,18 @@ roles, the shared `secret/` mount, and the consumer secret data. The stock
   `secret_id_ttl`; when it expires, re-run `sops` with a fresh secret_id —
   no TF change.
 
+## Windrunner ESO identity
+
+`vault_policy.windrunner_eso` and `vault_approle_auth_backend_role.windrunner_eso`
+create the read-only `eso-windrunner` policy/role for the windrunner ESO
+ClusterSecretStore. The policy reads only `secret/data/windrunner-*` and its
+metadata (the windrunner application/platform records, e.g.
+`windrunner-cloudflare`, `windrunner-mariadb`, `windrunner-wireguard`). The
+AppRole `role_id` and generated `secret_id` live in SOPS
+(`windrunner_eso_approle_role_id` / `windrunner_eso_approle_secret_id`) and
+are staged into the `external-secrets` namespace on windrunner by
+`ansible/windrunner-k3s.yml`.
+
 ## Inputs (`infra/env.hcl` → `locals.openbao_config`)
 
 - `bao_address`: the Gateway-terminated public endpoint

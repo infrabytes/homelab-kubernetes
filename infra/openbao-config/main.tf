@@ -235,3 +235,26 @@ resource "vault_generic_endpoint" "tenant_sso" {
   })
 
 }
+
+resource "vault_policy" "windrunner_eso" {
+  name = "eso-windrunner"
+
+  policy = <<-EOT
+    path "secret/data/windrunner-*" {
+      capabilities = ["read", "list"]
+    }
+    path "secret/metadata/windrunner-*" {
+      capabilities = ["read", "list"]
+    }
+    path "sys/mounts/secret" {
+      capabilities = ["read"]
+    }
+  EOT
+}
+
+resource "vault_approle_auth_backend_role" "windrunner_eso" {
+  backend        = "approle"
+  role_name      = "eso-windrunner"
+  token_policies = [vault_policy.windrunner_eso.name]
+  token_ttl      = 3600
+}
