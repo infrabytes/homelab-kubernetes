@@ -5,6 +5,7 @@ metadata:
   namespace: gateway
   annotations:
     cert-manager.io/cluster-issuer: letsencrypt-dns01
+    external-dns.kubernetes.io/target: "213.255.219.230"
 spec:
   gatewayClassName: envoy-gateway
   infrastructure:
