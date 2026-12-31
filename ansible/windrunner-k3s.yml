@@ -14,9 +14,12 @@
     atlantis_namespace: atlantis
     atlantis_env_file: "{{ windrunner_home }}/appdata/atlantis/atlantis.env"
     seaweedfs_namespace: seaweedfs
+    eso_namespace: external-secrets
     # sops exec-env exports the secrets.sops.yaml keys verbatim, lowercase.
     seaweedfs_access_key: "{{ lookup('ansible.builtin.env', 'seaweedfs_access_key') }}"
     seaweedfs_secret_key: "{{ lookup('ansible.builtin.env', 'seaweedfs_secret_key') }}"
+    windrunner_eso_approle_role_id: "{{ lookup('ansible.builtin.env', 'windrunner_eso_approle_role_id') }}"
+    windrunner_eso_approle_secret_id: "{{ lookup('ansible.builtin.env', 'windrunner_eso_approle_secret_id') }}"
     cluster_secret_file: "{{ windrunner_home }}/appdata/atlantis/cluster-windrunner.yaml"
     kubeconfig_path: "{{ lookup('ansible.builtin.env', 'WINDRUNNER_KUBECONFIG', default='/tmp/windrunner-kubeconfig') }}"
   tasks:
@@ -164,3 +167,18 @@
 
     - name: SeaweedFS namespace and S3 identity Secret
       ansible.builtin.include_tasks: tasks/windrunner-k3s/seaweedfs.yml
+
+    - name: Assert the windrunner ESO AppRole credentials came from the SOPS environment
+      ansible.builtin.assert:
+        that:
+          - windrunner_eso_approle_role_id | length > 0
+          - windrunner_eso_approle_secret_id | length > 0
+        fail_msg: >-
+          windrunner_eso_approle_role_id / windrunner_eso_approle_secret_id are unset — wrap the run in
+          `sops exec-env infra/secrets.sops.yaml 'ansible-playbook …'`.
+      no_log: true
+      tags: [windrunner-eso]
+
+    - name: External Secrets namespace and OpenBao AppRole Secret
+      ansible.builtin.include_tasks: tasks/windrunner-k3s/external-secrets.yml
+      tags: [windrunner-eso]
