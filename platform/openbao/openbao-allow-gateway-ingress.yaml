@@ -21,3 +21,12 @@ spec:
         - ports:
             - port: "8200"
               protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+            k8s:gateway.envoyproxy.io/owning-gateway-name: homelab
+            k8s:gateway.envoyproxy.io/owning-gateway-namespace: gateway
+      toPorts:
+        - ports:
+            - port: "8200"
+              protocol: TCP
