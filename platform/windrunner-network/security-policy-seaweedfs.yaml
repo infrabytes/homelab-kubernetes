@@ -1,0 +1,55 @@
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: seaweedfs-admin-auth
+  namespace: gateway
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: seaweedfs-admin
+  extAuth:
+    headersToExtAuth:
+      - cookie
+      - user-agent
+      - x-forwarded-for
+      - x-forwarded-host
+      - x-forwarded-proto
+    http:
+      path: /outpost.goauthentik.io/auth/envoy
+      backendRefs:
+        - group: gateway.envoyproxy.io
+          kind: Backend
+          name: talos-edge
+          port: 8080
+  authorization:
+    defaultAction: Deny
+    rules:
+      - name: allow-private-networks
+        action: Allow
+        principal:
+          clientCIDRs:
+            - 192.168.0.0/24
+            - 10.8.0.0/24
+            - 100.64.0.0/10
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: seaweedfs-s3-cidr
+  namespace: gateway
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: seaweedfs-s3
+  authorization:
+    defaultAction: Deny
+    rules:
+      - name: allow-private-networks
+        action: Allow
+        principal:
+          clientCIDRs:
+            - 192.168.0.0/24
+            - 10.8.0.0/24
+            - 100.64.0.0/10

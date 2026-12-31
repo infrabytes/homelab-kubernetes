@@ -1,0 +1,17 @@
+apiVersion: gateway.networking.k8s.io/v1beta1
+kind: ReferenceGrant
+metadata:
+  name: allow-windrunner-edge-to-seaweedfs
+  namespace: seaweedfs
+spec:
+  from:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      namespace: gateway
+  to:
+    - group: ""
+      kind: Service
+      name: seaweedfs-admin
+    - group: ""
+      kind: Service
+      name: seaweedfs-all-in-one
