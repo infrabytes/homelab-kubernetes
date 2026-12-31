@@ -4,6 +4,9 @@ metadata:
   name: public
   namespace: gateway
 spec:
+  filterOrder:
+    - name: envoy.filters.http.rbac
+      before: envoy.filters.http.ext_authz
   provider:
     type: Kubernetes
     kubernetes:
