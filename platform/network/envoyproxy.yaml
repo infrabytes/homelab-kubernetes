@@ -1,0 +1,24 @@
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyProxy
+metadata:
+  name: homelab
+  namespace: gateway
+spec:
+  provider:
+    type: Kubernetes
+    kubernetes:
+      envoyDeployment:
+        replicas: 2
+        container:
+          # Initial Talos estimate (2026-12-31); no usage history yet, re-measure after two weeks.
+          resources:
+            requests:
+              cpu: 20m
+              memory: 64Mi
+            limits:
+              memory: 96Mi
+      envoyService:
+        type: LoadBalancer
+        annotations:
+          io.cilium/lb-ipam-ips: "192.168.0.200"
+        externalTrafficPolicy: Cluster
