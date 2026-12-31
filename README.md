@@ -134,23 +134,22 @@ a passing check.
    (bad values, missing chart, template errors) fail the check — the render
    gate is Argo CD's own rendering, so there is no helm-vs-kubectl divergence.
 
-That is the entire gate: no preview deployment, no health checks (the retired
-vCluster deploy/health stage's per-app allowlist, chart mirroring, CRD supply,
-secret copy and cleanup job are gone). Coverage now: render errors in this
-workflow, raw-manifest schema validation (kubeconform) in pre-commit, and human
-review of the diff (resource declarations included). Runtime behavior
-(crashloops, image errors, webhook rejections) is a post-merge concern: ArgoCD
-syncs on merge, the local Grafana watches the result, rollback is a git revert.
+That is the entire gate: no preview deployment, no health checks. Coverage now:
+render errors in this workflow, raw-manifest schema validation (kubeconform) in
+pre-commit, and human review of the diff (resource declarations included).
+Runtime behavior (crashloops, image errors, webhook rejections) is a post-merge
+concern: ArgoCD syncs on merge, the local Grafana watches the result, rollback
+is a git revert.
 
 The workflow needs no credentials and no host-cluster access: the repository and
 every chart it renders are public, so the ephemeral cluster clones them anonymously
 (`arc-runner` holds no RBAC), and everything the preview creates dies with the runner
 VM. Its cost is the cluster build: ~2.5 GB of kind-node and Argo CD image pulls on
 every run, into a store that is never warm — hence the GitHub-hosted VM, whose native
-dockerd and network do that in 21s + 36s (job 1m22s end to end, level with the retired
-vCluster flow). One image is redirected: the chart's redis lives on ECR Public, which
-rate-limits anonymous pulls per IP, so `.github/argocd-config/values.yaml` pulls the
-same tag from Docker Hub.
+dockerd and network do that in 21s + 36s (job 1m22s end to end). One image is
+redirected: the chart's redis lives on ECR Public, which rate-limits anonymous
+pulls per IP, so `.github/argocd-config/values.yaml` pulls the same tag from
+Docker Hub.
 
 Runner pods keep their caches pod-local and hydrate them from a shared
 Longhorn RWX seed volume (`gha-runner-tool-cache` PVC in `arc-runners`, from
