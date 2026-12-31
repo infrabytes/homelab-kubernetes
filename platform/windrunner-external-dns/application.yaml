@@ -1,0 +1,52 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: windrunner-external-dns
+  namespace: argocd
+spec:
+  project: default
+  sources:
+    - repoURL: https://kubernetes-sigs.github.io/external-dns/
+      chart: external-dns
+      targetRevision: 1.24.0
+      helm:
+        releaseName: external-dns
+        values: |
+          provider: cloudflare
+          sources:
+            - gateway-httproute
+          domainFilters:
+            - icaninto.space
+          policy: sync
+          registry: txt
+          txtOwnerId: windrunner
+          extraArgs:
+            default-targets: "213.255.219.230"
+          # Initial windrunner estimate (2026-12-31); no metrics history yet.
+          resources:
+            requests:
+              cpu: 10m
+              memory: 64Mi
+            limits:
+              memory: 96Mi
+          env:
+            - name: CF_API_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: cloudflare-api-token
+                  key: cloudflare-api-token
+    - repoURL: https://github.com/infrabytes/homelab-kubernetes
+      targetRevision: main
+      path: platform/windrunner-external-dns
+      directory:
+        recurse: true
+        exclude: "application*.yaml"
+  destination:
+    name: windrunner
+    namespace: external-dns
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

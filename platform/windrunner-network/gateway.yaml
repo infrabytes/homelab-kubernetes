@@ -1,0 +1,175 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: public
+  namespace: gateway
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-dns01
+spec:
+  gatewayClassName: envoy-gateway
+  infrastructure:
+    parametersRef:
+      group: gateway.envoyproxy.io
+      kind: EnvoyProxy
+      name: public
+  listeners:
+    - name: http
+      port: 80
+      protocol: HTTP
+      allowedRoutes:
+        namespaces:
+          from: All
+    - name: argocd-https
+      hostname: argocd.icaninto.space
+      port: 443
+      protocol: HTTPS
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: argocd-tls
+      allowedRoutes:
+        namespaces:
+          from: All
+    - name: authentik-https
+      hostname: authentik.icaninto.space
+      port: 443
+      protocol: HTTPS
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: authentik-tls
+      allowedRoutes:
+        namespaces:
+          from: All
+    - name: atlantis-https
+      hostname: atlantis.icaninto.space
+      port: 443
+      protocol: HTTPS
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: atlantis-tls
+      allowedRoutes:
+        namespaces:
+          from: All
+    - name: sonarr-https
+      hostname: sonarr.icaninto.space
+      port: 443
+      protocol: HTTPS
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: sonarr-tls
+      allowedRoutes:
+        namespaces:
+          from: All
+    - name: radarr-https
+      hostname: radarr.icaninto.space
+      port: 443
+      protocol: HTTPS
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: radarr-tls
+      allowedRoutes:
+        namespaces:
+          from: All
+    - name: lidarr-https
+      hostname: lidarr.icaninto.space
+      port: 443
+      protocol: HTTPS
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: lidarr-tls
+      allowedRoutes:
+        namespaces:
+          from: All
+    - name: prowlarr-https
+      hostname: prowlarr.icaninto.space
+      port: 443
+      protocol: HTTPS
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: prowlarr-tls
+      allowedRoutes:
+        namespaces:
+          from: All
+    - name: qbittorrent-https
+      hostname: qbittorrent.icaninto.space
+      port: 443
+      protocol: HTTPS
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: qbittorrent-tls
+      allowedRoutes:
+        namespaces:
+          from: All
+    - name: plex-https
+      hostname: plex.icaninto.space
+      port: 443
+      protocol: HTTPS
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: plex-tls
+      allowedRoutes:
+        namespaces:
+          from: All
+    - name: nextcloud-https
+      hostname: nextcloud.icaninto.space
+      port: 443
+      protocol: HTTPS
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: nextcloud-tls
+      allowedRoutes:
+        namespaces:
+          from: All
+    - name: audiobookshelf-https
+      hostname: audiobookshelf.icaninto.space
+      port: 443
+      protocol: HTTPS
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: audiobookshelf-tls
+      allowedRoutes:
+        namespaces:
+          from: All
+    - name: wireguard-https
+      hostname: wireguard.icaninto.space
+      port: 443
+      protocol: HTTPS
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: wireguard-tls
+      allowedRoutes:
+        namespaces:
+          from: All
+    - name: seaweedfs-https
+      hostname: seaweedfs.icaninto.space
+      port: 443
+      protocol: HTTPS
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: seaweedfs-tls
+      allowedRoutes:
+        namespaces:
+          from: All
+    - name: s3-https
+      hostname: s3.icaninto.space
+      port: 443
+      protocol: HTTPS
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: s3-tls
+      allowedRoutes:
+        namespaces:
+          from: All

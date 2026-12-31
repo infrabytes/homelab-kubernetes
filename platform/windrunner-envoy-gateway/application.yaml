@@ -1,0 +1,47 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: windrunner-envoy-gateway
+  namespace: argocd
+spec:
+  project: default
+  sources:
+    - repoURL: docker.io/envoyproxy
+      chart: gateway-crds-helm
+      targetRevision: v1.10.1
+      helm:
+        releaseName: windrunner-envoy-gateway-crds
+        values: |
+          crds:
+            gatewayAPI:
+              enabled: true
+              channel: standard
+            envoyGateway:
+              enabled: true
+    - repoURL: docker.io/envoyproxy
+      chart: gateway-helm
+      targetRevision: v1.10.1
+      helm:
+        releaseName: windrunner-envoy-gateway
+        values: |
+          crds:
+            enabled: false
+          deployment:
+            envoyGateway:
+              # No windrunner metrics history yet; initial estimate 2026-12-31, re-measure after two weeks.
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 128Mi
+                limits:
+                  memory: 192Mi
+  destination:
+    name: windrunner
+    namespace: envoy-gateway-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
