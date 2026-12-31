@@ -39,7 +39,7 @@ spec:
             runAsNonRoot: true
             runAsUser: 100
             runAsGroup: 101
-          # Issuer via the gateway VIP; the public record would route through WAN and SWAG.
+          # Issuer via the gateway VIP; the public record would route through WAN and the windrunner edge.
           hostAliases:
             - ip: 192.168.0.200
               hostnames:

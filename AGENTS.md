@@ -6,7 +6,7 @@ Guidance for AI coding agents working in this repository.
 
 GitOps-driven homelab Kubernetes cluster. A Talos Linux cluster runs on Proxmox VE; it is provisioned with Terragrunt + OpenTofu (`infra/`) and applications are delivered by ArgoCD from this same repo (`platform/` + `apps/`).
 
-Stack: Talos Linux - Kubernetes - Cilium (kube-proxy-free, L2 LB, Gateway API, WireGuard encryption, Hubble) - ArgoCD - cert-manager (Let's Encrypt DNS-01) - external-dns - OpenBao via the kubebao operator (lifecycle) + the hashicorp/vault provider (in-Bao config) - VictoriaMetrics + Loki + Grafana (self-hosted observability) - SOPS/age - Renovate.
+Stack: Talos Linux - Kubernetes - Cilium (kube-proxy-free, L2 LB, WireGuard encryption, Hubble) - standalone Envoy Gateway on Talos and windrunner (windrunner is the public edge; SeaweedFS is private to LAN/tailnet) - ArgoCD - cert-manager (Let's Encrypt DNS-01) - external-dns - OpenBao via the kubebao operator (lifecycle) + the hashicorp/vault provider (in-Bao config) - VictoriaMetrics + Loki + Grafana (self-hosted observability) - SOPS/age - Renovate.
 
 ## Repository layout
 
@@ -70,8 +70,8 @@ cd infra && terragrunt destroy --all # CAUTION: destroys everything
 # Infra changes are normally applied by Atlantis from PRs (automerge on):
 # atlantis.yaml at the repo root defines the projects/workflow; the server is a
 # Helm release in the single-node k3s cluster on the windrunner VM
-# (platform/atlantis/, registered in ArgoCD as cluster `windrunner`, behind SWAG
-# at atlantis.icaninto.space). Only its credentials (the atlantis-env Secret) and
+# (platform/atlantis/, registered in ArgoCD as cluster `windrunner`, public at
+# atlantis.icaninto.space through windrunner's Envoy Gateway). Only its credentials (the atlantis-env Secret) and
 # the cluster install (ansible/windrunner-k3s.yml) live outside that manifest.
 # Apply consumes the plan written by plan (-out $PLANFILE), so a failed or
 # stale plan blocks apply: comment `atlantis plan` again before `atlantis apply`.

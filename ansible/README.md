@@ -157,20 +157,23 @@ imports nothing (a 12 → 13 upgrade on 2026-10-24 did exactly that and cost the
 Never `systemctl start proxmox-node-updates` as a test — that performs a
 real roll. Use the dry run above instead.
 
-## windrunner k3s cluster (Atlantis)
+## windrunner k3s cluster (Atlantis, SeaweedFS, migrated apps)
 
 `windrunner-k3s.yml` (host `windrunner` in the `management` group) provisions
-the single-node k3s cluster that runs Atlantis and SeaweedFS: installs or
-upgrades k3s (`--disable traefik`, SWAG owns 80/443), publishes the kubeconfig,
-stages the `atlantis-env` Secret from `~/appdata/atlantis/atlantis.env`, renders
-the `seaweedfs-s3-config` Secret from `infra/secrets.sops.yaml`, creates the
-`argocd-manager` service account with a non-expiring token, and renders the
-ArgoCD cluster registration to `~/appdata/atlantis/cluster-windrunner.yaml`.
-The play also writes `/etc/rancher/k3s/config.yaml` to allow the two WireGuard
-pod sysctls (`net.ipv4.conf.all.src_valid_mark`, `net.ipv4.ip_forward`) in
-kubelet (the minimal host-level exception for wg-easy); a config change
-notifies a k3s restart. Applying that manifest to the Talos cluster and both SWAG cutovers are manual;
-see the root README's
+the single-node k3s cluster that runs Atlantis, SeaweedFS and the migrated
+applications: installs or upgrades k3s (`--disable traefik`; windrunner's
+standalone Envoy Gateway owns public 80/443 through the k3s ServiceLB),
+publishes the kubeconfig, stages the `atlantis-env` Secret from
+`~/appdata/atlantis/atlantis.env`, renders the `seaweedfs-s3-config` Secret from
+`infra/secrets.sops.yaml`, stages the `windrunner-eso-openbao` AppRole Secret in
+`external-secrets`, creates the `argocd-manager` service account with a
+non-expiring token, and renders the ArgoCD cluster registration to
+`~/appdata/atlantis/cluster-windrunner.yaml`. The play also writes
+`/etc/rancher/k3s/config.yaml` to allow the two WireGuard pod sysctls
+(`net.ipv4.conf.all.src_valid_mark`, `net.ipv4.ip_forward`) in kubelet (the
+minimal host-level exception for wg-easy); a config change notifies a k3s
+restart. Applying the cluster registration manifest to Talos and the workloads
+is manual; see the root README's
 [Atlantis management cluster](../README.md#atlantis-management-cluster-k3s).
 
 ```sh
@@ -183,16 +186,17 @@ kubectl --kubeconfig ../infra/cluster/artifacts/kubeconfig \
   apply -f ~/appdata/atlantis/cluster-windrunner.yaml
 ```
 
-Re-running is idempotent and is the refresh path for both Secrets when the
-GitHub token, the SOPS age key or the SeaweedFS S3 keys rotate (the last one
-also needs a `kubectl rollout restart deploy/seaweedfs-all-in-one`, since
-SeaweedFS only reads the file at start). It needs SSH to `ssh.icaninto.space:21496`
+Re-running is idempotent and is the refresh path for the staged Secrets when the
+GitHub token, the SOPS age key, the SeaweedFS S3 keys or the windrunner ESO
+AppRole credentials rotate (SeaweedFS S3 keys also need a
+`kubectl rollout restart deploy/seaweedfs-all-in-one`, since SeaweedFS only
+reads the file at start). It needs SSH to `ssh.icaninto.space:21496`
 as `deschain` with passwordless sudo, sops plus the age key on the controller
 (the `sops exec-env` wrapper is what supplies `seaweedfs_access_key` /
-`seaweedfs_secret_key`), and the `kubernetes` Python package (this laptop has
-it; otherwise run it from windrunner's maintenance venv).
-`WINDRUNNER_KUBECONFIG` overrides where the fetched k3s kubeconfig lands
-(`/tmp/windrunner-kubeconfig` by default).
+`seaweedfs_secret_key` and the AppRole credentials), and the `kubernetes`
+Python package (this laptop has it; otherwise run it from windrunner's
+maintenance venv). `WINDRUNNER_KUBECONFIG` overrides where the fetched k3s
+kubeconfig lands (`/tmp/windrunner-kubeconfig` by default).
 
 ## Requirements
 

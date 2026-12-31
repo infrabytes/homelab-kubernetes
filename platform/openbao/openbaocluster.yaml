@@ -104,9 +104,9 @@ spec:
     # the operator's NetworkPolicy cannot select the standalone Envoy proxy pods.
     egressRules:
       # OIDC issuer hairpin: the operator CR has no hostAliases, so OpenBao
-      # resolves authentik.icaninto.space publicly (WAN → SWAG → Authentik).
+      # resolves authentik.icaninto.space publicly (WAN → windrunner Envoy Gateway → Talos edge → Authentik).
       # Accepted tradeoff: human OIDC logins and the operator's lifecycle
-      # calls need WAN + SWAG up; ESO/TF k8s-auth paths are unaffected.
+      # calls need WAN + the public edge up; ESO/TF k8s-auth paths are unaffected.
       - to:
           - ipBlock:
               cidr: 0.0.0.0/0
