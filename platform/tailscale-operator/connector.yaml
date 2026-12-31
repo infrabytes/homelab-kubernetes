@@ -10,3 +10,4 @@ spec:
   subnetRouter:
     advertiseRoutes:
       - 192.168.0.200/32
+      - 192.168.0.23/32

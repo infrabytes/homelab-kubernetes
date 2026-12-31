@@ -1,0 +1,81 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: windrunner-csi-driver-nfs
+  namespace: argocd
+spec:
+  project: default
+  sources:
+    - repoURL: https://raw.githubusercontent.com/kubernetes-csi/csi-driver-nfs/master/charts
+      chart: csi-driver-nfs
+      targetRevision: 4.13.6
+      helm:
+        releaseName: csi-driver-nfs
+        values: |
+          storageClass:
+            create: false
+          controller:
+            # Initial windrunner copy of the Talos sizing (2026-12-31); re-measure after two weeks.
+            csiProvisioner:
+              requests:
+                cpu: 10m
+                memory: 20Mi
+              limits:
+                memory: 100Mi
+            csiResizer:
+              requests:
+                cpu: 10m
+                memory: 20Mi
+              limits:
+                memory: 100Mi
+            csiSnapshotter:
+              requests:
+                cpu: 10m
+                memory: 20Mi
+              limits:
+                memory: 100Mi
+            livenessProbe:
+              requests:
+                cpu: 10m
+                memory: 20Mi
+              limits:
+                memory: 64Mi
+            nfs:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                memory: 128Mi
+          node:
+            resources:
+              livenessProbe:
+                requests:
+                  cpu: 10m
+                  memory: 20Mi
+                limits:
+                  memory: 64Mi
+              nodeDriverRegistrar:
+                requests:
+                  cpu: 10m
+                  memory: 20Mi
+                limits:
+                  memory: 64Mi
+              nfs:
+                requests:
+                  cpu: 10m
+                  memory: 32Mi
+                limits:
+                  memory: 128Mi
+    - repoURL: https://github.com/infrabytes/homelab-kubernetes
+      targetRevision: main
+      path: platform/windrunner-csi-driver-nfs
+      directory:
+        recurse: true
+        exclude: "application*.yaml"
+  destination:
+    name: windrunner
+    namespace: kube-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

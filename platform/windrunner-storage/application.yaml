@@ -1,0 +1,23 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: windrunner-storage
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/infrabytes/homelab-kubernetes
+    targetRevision: main
+    path: platform/windrunner-storage
+    directory:
+      recurse: true
+      exclude: "application*.yaml"
+  destination:
+    name: windrunner
+    namespace: media
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
