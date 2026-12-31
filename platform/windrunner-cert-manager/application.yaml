@@ -1,0 +1,63 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: windrunner-cert-manager
+  namespace: argocd
+spec:
+  project: default
+  sources:
+    - repoURL: quay.io/jetstack/charts
+      chart: cert-manager
+      targetRevision: v1.22.0
+      helm:
+        releaseName: cert-manager
+        values: |
+          config:
+            gatewayAPI:
+              enabled: true
+          # Initial windrunner copy of the Talos sizing (2026-12-31); re-measure after two weeks.
+          resources:
+            requests:
+              cpu: 10m
+              memory: 96Mi
+            limits:
+              memory: 128Mi
+          cainjector:
+            resources:
+              requests:
+                cpu: 10m
+                memory: 128Mi
+              limits:
+                memory: 192Mi
+          webhook:
+            resources:
+              requests:
+                cpu: 10m
+                memory: 64Mi
+              limits:
+                memory: 96Mi
+          startupapicheck:
+            resources:
+              requests:
+                cpu: 10m
+                memory: 64Mi
+              limits:
+                memory: 96Mi
+        parameters:
+          - name: installCRDs
+            value: "true"
+    - repoURL: https://github.com/infrabytes/homelab-kubernetes
+      targetRevision: main
+      path: platform/windrunner-cert-manager
+      directory:
+        recurse: true
+        exclude: "application*.yaml"
+  destination:
+    name: windrunner
+    namespace: cert-manager
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
