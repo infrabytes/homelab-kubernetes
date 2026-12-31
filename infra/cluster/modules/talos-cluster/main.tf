@@ -161,15 +161,13 @@ locals {
       # Identical content on every controlplane (per the Sidero docs); each
       # manifest is its own KubeInlineManifestConfig document.
       node.role == "controlplane" ? [
+        # Talos 1.15+ generates EtcdMemberConfig, which conflicts with .cluster.etcd.
+        # https://docs.siderolabs.com/kubernetes-guides/monitoring-and-observability/etcd-metrics
         yamlencode({
-          cluster = {
-            # Expose the etcd metrics endpoint for monitoring scrapes:
-            # https://docs.siderolabs.com/kubernetes-guides/monitoring-and-observability/etcd-metrics
-            etcd = {
-              extraArgs = {
-                "listen-metrics-urls" = "http://0.0.0.0:2381"
-              }
-            }
+          apiVersion = "v1alpha1"
+          kind       = "EtcdMemberConfig"
+          extraArgs = {
+            "listen-metrics-urls" = "http://0.0.0.0:2381"
           }
         }),
         # Talos replaces this document's whole `configuration` blob when
