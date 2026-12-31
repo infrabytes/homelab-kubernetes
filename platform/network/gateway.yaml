@@ -13,9 +13,6 @@ spec:
       group: gateway.envoyproxy.io
       kind: EnvoyProxy
       name: homelab
-  addresses:
-    - type: IPAddress
-      value: 192.168.0.200
   listeners:
     - name: http
       port: 80
