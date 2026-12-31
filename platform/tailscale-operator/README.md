@@ -37,17 +37,18 @@ annotations, no manual `tailscale serve`.
 ## Gateway reachability (subnet router)
 
 `connector.yaml` declares a `Connector` (`lan-subnet-router`, hostname
-`homelab-subnet-router`, tag `tag:k8s`) advertising **only the Cilium gateway
-VIP `192.168.0.200/32`** — never the LAN subnet. Remote browsers reach the
-gateway's LAN-only vhosts there; the Authentik issuer itself does not need the
-route, its public record goes through SWAG. Everything else on the LAN stays
-unreachable; the gateway's own HTTPS vhosts are, gated by the ACL grants below.
+`homelab-subnet-router`, tag `tag:k8s`) advertising **only the gateway VIPs
+`192.168.0.200/32` (Talos) and `192.168.0.23/32` (windrunner)** — never the LAN
+subnet. Remote browsers reach the gateway's LAN-only vhosts there; the Authentik
+issuer itself does not need the route, its public record goes through SWAG.
+Everything else on the LAN stays unreachable; the gateway's own HTTPS vhosts
+are, gated by the ACL grants below.
 The operator reconciles a proxy StatefulSet (`ts-lan-subnet-router-*`).
 
 One-time steps in the Tailscale admin console:
 
-1. Approve the advertised `192.168.0.200/32` route (Machines →
-   `homelab-subnet-router` → route settings), or add an
+1. Approve the advertised `192.168.0.200/32` and `192.168.0.23/32` routes
+   (Machines → `homelab-subnet-router` → route settings), or add an
    `autoApprovers.routes` entry.
 2. Keep the ACL `grants` deliberate: `tcp:443` to `tag:k8s-operator`/`tag:k8s`
    decides which identities get that path, and it is the only control point
@@ -77,4 +78,4 @@ The owner's Tailscale identity is bound to `cluster-admin` via the
 - `external-secret.yaml` — ESO ExternalSecret (`operator-oauth` from OpenBao).
 - `namespace.yaml` — `tailscale` namespace with `pod-security.kubernetes.io/enforce: privileged`
   (proxy pods run privileged; Talos's default baseline PSA rejects them otherwise).
-- `connector.yaml` — subnet-router `Connector` advertising only the gateway VIP `192.168.0.200/32`.
+- `connector.yaml` — subnet-router `Connector` advertising only the gateway VIPs `192.168.0.200/32` and `192.168.0.23/32`.
