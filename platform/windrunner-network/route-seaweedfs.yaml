@@ -23,6 +23,7 @@ spec:
         - group: ""
           kind: Service
           name: seaweedfs-all-in-one
+          namespace: seaweedfs
           port: 8333
           weight: 1
 ---
@@ -51,6 +52,7 @@ spec:
         - group: ""
           kind: Service
           name: seaweedfs-admin
+          namespace: seaweedfs
           port: 12535
           weight: 1
 ---
