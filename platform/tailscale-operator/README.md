@@ -39,10 +39,10 @@ annotations, no manual `tailscale serve`.
 `connector.yaml` declares a `Connector` (`lan-subnet-router`, hostname
 `homelab-subnet-router`, tag `tag:k8s`) advertising **only the gateway VIPs
 `192.168.0.200/32` (Talos) and `192.168.0.23/32` (windrunner)** — never the LAN
-subnet. Remote browsers reach the gateway's LAN-only vhosts there; the Authentik
-issuer itself does not need the route, its public record goes through SWAG.
-Everything else on the LAN stays unreachable; the gateway's own HTTPS vhosts
-are, gated by the ACL grants below.
+subnet. Remote browsers reach the gateways' LAN-only vhosts and the private
+SeaweedFS endpoints there; the Authentik issuer's public record goes through the
+windrunner public edge. Everything else on the LAN stays unreachable; the
+gateways' own HTTPS vhosts are, gated by the ACL grants below.
 The operator reconciles a proxy StatefulSet (`ts-lan-subnet-router-*`).
 
 One-time steps in the Tailscale admin console:

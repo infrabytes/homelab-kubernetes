@@ -12,22 +12,24 @@ GitOps-driven homelab Kubernetes cluster. A Talos Linux cluster (1 controlplane,
 | Talos Linux                  | Immutable OS; machines built from Image Factory schematics (system extensions: intel-ucode, iscsi-tools, util-linux-tools) with static-IP kernel args |
 | Kubernetes                   | Cluster on Proxmox VE (4 nodes), LAN 192.168.0.0/24                  |
 | Terragrunt + OpenTofu        | Infrastructure provisioning: `cluster -> addons -> argocd-config`    |
-| Cilium                       | CNI, kube-proxy-free, L2 LB (LB-IPAM 192.168.0.200-219), Gateway API (Gateway `homelab` at 192.168.0.200), WireGuard encryption, Hubble |
+| Cilium                       | CNI, kube-proxy-free, L2 LB (LB-IPAM 192.168.0.200-219), WireGuard encryption, Hubble; Gateway API is served by standalone Envoy Gateway |
+| Envoy Gateway                | Standalone Gateway API on both clusters (`platform/envoy-gateway/`, `platform/windrunner-envoy-gateway/`): Talos Gateway `homelab` at 192.168.0.200, windrunner Gateway `public` at 192.168.0.23 owning public 80/443 plus qBittorrent 22548 TCP/UDP and WireGuard 51820 UDP; port 80 redirects to HTTPS; windrunner forwards selected Host routes over the LAN to the Talos edge via an Envoy `Backend` |
 | Network policies             | Phase-1 namespace isolation for the chart-value workloads: chart values + per-namespace ingress default-deny + egress derived from Hubble flow audits, all co-located with their component under `platform/<component>/`; posture, verified gotchas and the phase-2 backlog in `docs/network-policies.md` |
-| ArgoCD                       | GitOps delivery: a `platform` app-of-apps (one Application per component, chart + its folder) and an `apps` ApplicationSet (one Application per folder), plus the `pdeu`/`tenants` ApplicationSets; committed in `argocd/appsets/` and applied by a Terraform-managed bootstrap ApplicationSet; UI at argocd.icaninto.space |
+| ArgoCD                       | GitOps delivery: a `platform` app-of-apps (one Application per component, chart + its folder) and an `apps` ApplicationSet (one Application per folder), plus the `pdeu`/`tenants` ApplicationSets and the Terraform-managed `windrunner-apps` project/repository/ApplicationSet for the private `bbayrakt/homelab-apps` repository; committed in `argocd/appsets/` and applied by a Terraform-managed bootstrap ApplicationSet; UI at argocd.icaninto.space |
+| Windrunner k3s apps          | The accepted Docker Compose workloads migrated to the windrunner k3s cluster (sonarr, radarr, lidarr, prowlarr, qBittorrent, Plex, Audiobookshelf, Nextcloud, MariaDB, wg-easy; Unpackerr retired) are managed from the private `bbayrakt/homelab-apps` repo (`apps/*`), pinned by image digest, with ESO/OpenBao secrets, local-path PVCs and the `nas-media` NFS PVC; public routes terminate at the windrunner Envoy Gateway |
 | cheat.sh                     | Self-hosted cheat sheets (`apps/cheat-sh/`, namespace `cheat-sh`): manually versioned private `ghcr.io/infrabytes/cheat.sh` image (pull secret reconciled by ESO/OpenBao); LAN/tailnet at https://cheat.icaninto.space, with baked-in sheets and caching disabled |
-| Atlantis (k3s)               | Terraform PR automation for `infra/**` (plan per unit, apply, squash-merge) in a single-node k3s cluster on the `windrunner` VM, registered in ArgoCD as cluster `windrunner` and deployed from `platform/atlantis/`; SWAG terminates TLS at atlantis.icaninto.space and gates the UI through Authentik (`/events` stays open for GitHub) |
-| SeaweedFS (k3s)              | S3 object store backing the Terragrunt state bucket and Velero, in the same k3s cluster (`platform/seaweedfs/`): chart `allInOne` on a `local-path` PVC, `s3.icaninto.space` + `seaweedfs.icaninto.space` still fronted by SWAG; S3 (30833), admin (32346) and metrics (30924, scraped by the Talos k8s-monitoring Alloy) are pinned NodePorts; the S3 endpoint stays key-authenticated and the admin UI is gated through Authentik |
-| cert-manager                 | TLS via Let's Encrypt DNS-01 (Cloudflare), ClusterIssuer `letsencrypt-dns01` |
-| external-dns                 | Creates/updates Cloudflare DNS records from Gateways/HTTPRoutes      |
+| Atlantis (k3s)               | Terraform PR automation for `infra/**` (plan per unit, apply, squash-merge) in the single-node k3s cluster on the `windrunner` VM, registered in ArgoCD as cluster `windrunner` and deployed from `platform/atlantis/`; windrunner's Envoy Gateway terminates TLS at atlantis.icaninto.space and gates the UI through Authentik (`/events` stays open for signed GitHub webhooks) |
+| SeaweedFS (k3s)              | S3 object store backing the Terragrunt state bucket, Velero and Authentik Postgres backups, in the windrunner k3s cluster (`platform/seaweedfs/`): chart `allInOne` on a `local-path` PVC; `s3.icaninto.space` and `seaweedfs.icaninto.space` are private-only (static A `192.168.0.23`, Envoy Gateway SecurityPolicy CIDR allowlists, admin UI behind Authentik extAuth); S3 (30833), admin (32346) and metrics (30924, scraped by the Talos k8s-monitoring Alloy) keep their NodePorts for rollback; S3 stays key-authenticated |
+| cert-manager                 | TLS via Let's Encrypt DNS-01 (Cloudflare), ClusterIssuer `letsencrypt-dns01` on Talos for LAN hostnames and a separate windrunner cert-manager for the public Envoy Gateway hostnames |
+| external-dns                 | Creates/updates Cloudflare DNS records from Gateways/HTTPRoutes: Talos owner `homelab` for direct LAN records, windrunner owner `windrunner` for public hostnames targeting `213.255.219.230`; SeaweedFS names are manual static `.23` records and non-Kubernetes names are static (cloudflare-ddns retired) |
 | OpenBao                      | Cluster secrets manager (Vault fork), managed by the kubebao **OpenBao Operator** (HA raft 3 replicas, Longhorn, operator-generated static seal, in-cluster TLS, Gateway exposure): self-init bootstrap revokes the root token; everything inside OpenBao (auth methods, policies, roles, mounts, secret values) is Terraform (`infra/openbao-config`, hashicorp/vault provider, AppRole from SOPS); ESO syncs per-namespace stores (k8s auth + operator CA); SSO via Authentik (`sso-admin`/`sso-user`); UI at bao.icaninto.space (LAN + tailnet via the subnet router) |
-| Authentik                    | Identity provider (`platform/authentik/`, namespace `authentik`) for every SSO client in the cluster: local accounts only (no external OAuth source), TOTP enforced at first login, password reset by a Blueprint recovery flow over an SMTP relay, config-as-code from Blueprint ConfigMaps; own CloudNativePG database, secrets synced by ESO from OpenBao. Public issuer at authentik.icaninto.space (SWAG forwards to the gateway VIP); LAN clients reach the VIP through a router DNS override, tailnet clients take the public path. OIDC for the apps that speak it, forward auth on the embedded outpost for the ones that do not (Longhorn, CF2CNP, Hubble UI at the Gateway; Atlantis and the SeaweedFS admin UI at SWAG) |
+| Authentik                    | Identity provider (`platform/authentik/`, namespace `authentik`) for every SSO client in the cluster: local accounts only (no external OAuth source), TOTP enforced at first login, password reset by a Blueprint recovery flow over an SMTP relay, config-as-code from Blueprint ConfigMaps; own CloudNativePG database, secrets synced by ESO from OpenBao. Public issuer at authentik.icaninto.space terminates at the windrunner Envoy Gateway and forwards plain HTTP to the Talos edge; LAN clients reach the Talos edge VIP directly and tailnet clients use the public or subnet-router path. OIDC for the apps that speak it, forward auth on the embedded outpost for the ones that do not (Longhorn, CF2CNP, Hubble UI on Talos; Atlantis and SeaweedFS admin on windrunner) |
 | Headlamp                     | Kubernetes SIGs dashboard in its own `headlamp` namespace with **native OIDC login** against Authentik: the API server trusts that issuer (Talos `KubeAuthenticationConfig`, issuer `https://authentik.icaninto.space/application/o/headlamp/`), so every request carries the user's own `oidc:<login>` identity and the per-user bindings in `platform/headlamp/rbac.yaml` decide access; the pod's ServiceAccount is read-only `cluster-viewer` instead of the chart's cluster-admin. LAN at headlamp.icaninto.space, tailnet via `headlamp.<tailnet>.ts.net` |
-| Tailscale Operator            | Exposes cluster services on the tailnet (Headlamp) and provides in-process API server proxy for kubectl from tailnet devices; the `lan-subnet-router` Connector advertises only the gateway VIP (`192.168.0.200/32`, never the LAN subnet) so tailnet devices reach the LAN-only UIs behind the gateway |
-| External Secrets Operator   | Syncs Secrets from OpenBao through per-consumer namespaced stores (k8s auth, one read-only role scoped to a single secret path each); e.g. the ARC runner PAT (`arc-runner-auth`) |
+| Tailscale Operator            | Exposes cluster services on the tailnet (Headlamp) and provides in-process API server proxy for kubectl from tailnet devices; the `lan-subnet-router` Connector advertises only the gateway VIPs (`192.168.0.200/32`, `192.168.0.23/32`, never the LAN subnet) so tailnet devices reach the LAN-only UIs and private SeaweedFS endpoints |
+| External Secrets Operator   | Syncs Secrets from OpenBao through per-consumer namespaced stores on Talos and a dedicated `openbao-windrunner` ClusterSecretStore on windrunner (read-only AppRole `eso-windrunner`, paths `secret/windrunner-*`); e.g. the ARC runner PAT (`arc-runner-auth`) and the migrated app credentials |
 | Reloader                     | Rolls a pod when a ConfigMap/Secret it references changes, opt-in per workload (`reloader.stakater.com/auto`): velero + node-agent, tailscale operator, external-dns, headlamp, grafana-mcp, and Grafana's datasource ConfigMap — rotating a credential no longer needs a manual `kubectl rollout restart` |
 | Longhorn                     | Block storage on the worker nodes (dedicated 100 GiB disks, no reserved space, 150% scheduled-size overprovisioning); UI at longhorn.icaninto.space, behind Authentik forward auth. Carries small state only (Grafana's Postgres cluster, ARC tool cache) — the observability TSDBs live on the NAS |
-| csi-driver-nfs + `nfs-nas`   | NFS CSI driver and the `nfs-nas` StorageClass (NAS 192.168.0.22:/nas, Retain): the storage home for the VictoriaMetrics and Loki PVCs |
+| csi-driver-nfs + `nfs-nas`   | NFS CSI driver and the `nfs-nas` StorageClass (NAS 192.168.0.22:/nas, Retain) on both clusters: Talos backs the VictoriaMetrics and Loki PVCs; windrunner backs the shared `nas-media` RWX PV/PVC for the migrated app media
 | Velero                       | Cluster backups: kopia fs-backup (no CSI snapshots) of k8s metadata + Longhorn PVC filesets to the SeaweedFS bucket `homelab-kubernetes-backups` (dedicated key via OpenBao/ESO); daily 03:30, 14d TTL; `emptyDir` + `nfs-nas` volumes excluded by the Velero resource policy; ServiceMonitor + two Grafana alert rules in `infra-health` |
 | VictoriaMetrics + Loki       | Self-hosted observability stores in namespace `observability`: VictoriaMetrics single-node (metrics, 90-day retention) and Loki single binary (logs, filesystem TSDB v13, 2160h retention), both on `nfs-nas` PVCs |
 | Grafana (OSS, local)         | Single Grafana instance managed by grafana-operator (namespace `observability`): datasources, folders, alert rules, contact point and notification policy are `platform/observability/` CRs; LAN at grafana.icaninto.space (Authentik SSO) and on the tailnet (Tailscale identity headers), both the same instance |
@@ -76,8 +78,8 @@ infra/              Terragrunt/OpenTofu units: cluster -> viewer-kubeconfig, add
                     and converges the rendered inline manifests on every apply
   viewer-kubeconfig/ Mints the view-only client cert + kubeconfig (CSR API, no CA key extraction)
   addons/           Installs ArgoCD, cert-manager, external-dns, OpenBao namespace + OIDC Secret (self-init dataFrom), headlamp namespace + OIDC Secret, ARC namespaces (runner PAT now synced by ESO from OpenBao)
-  openbao-config/   unit: everything inside OpenBao (hashicorp/vault provider, AppRole from SOPS; tenants + secret data)
-  argocd-config/    ArgoCD bootstrap ApplicationSet (app-of-appsets)
+  openbao-config/   unit: everything inside OpenBao (hashicorp/vault provider, AppRole from SOPS; tenants, windrunner ESO role, secret data)
+  argocd-config/    ArgoCD bootstrap ApplicationSet (app-of-appsets) + the `windrunner-apps` project, private-repo credential and ApplicationSet
 argocd/appsets/     committed ApplicationSets (apps, pdeu, tenants) and the `platform`
                     app-of-apps, applied via the Terraform bootstrap ApplicationSet
 argocd/tenants/     tenant list (source of truth for the tenants ApplicationSet and the
@@ -88,17 +90,25 @@ platform/           ArgoCD-managed cluster-level resources: one folder per
                     chart plus every manifest beside it (namespace, ESO
                     store/secret, routes, network policies); e.g. velero/,
                     openbao/, tailscale-operator/, arc/, observability/,
-                    atlantis/
-                    (Atlantis runs in the windrunner k3s cluster, registered
-                    as a second ArgoCD destination)
+                    atlantis/, seaweedfs/, envoy-gateway/, and the windrunner
+                    networking/platform components (windrunner-envoy-gateway/,
+                    windrunner-network/, windrunner-cert-manager/,
+                    windrunner-external-dns/, windrunner-external-secrets/,
+                    windrunner-csi-driver-nfs/, windrunner-storage/).
+                    (Atlantis, SeaweedFS and the migrated apps run in the
+                    windrunner k3s cluster, registered as a second ArgoCD
+                    destination)
 apps/               ArgoCD-managed end-user applications (one Application per
                     immediate folder: `argocd/`, `cheat-sh/`, `external-secrets-demo/`)
+                    plus the private `bbayrakt/homelab-apps` repository's
+                    `apps/*` paths managed by the `windrunner-apps` AppSet
 docs/               cross-cutting ops docs (network-policies.md)
 hack/               laptop-side dev tooling; grafana-dev/ runs a disposable local Grafana
                     and exports authored dashboards into the ConfigMap-backed CRs
 ansible/            rolling PVE host maintenance playbook (proxmox01-04) + windrunner
                     systemd units, plus windrunner-k3s.yml (k3s management
-                    cluster + Atlantis bootstrap); see ansible/README.md
+                    cluster + Atlantis/SeaweedFS/ESO bootstrap and kubelet
+                    sysctls); see ansible/README.md
 .github/            CI workflows + scripts (pre-commit, PR preview diff)
 .pre-commit-config.yaml  the single lint/format gate
 renovate.json       dependency automation
@@ -365,7 +375,7 @@ close.
   permissions)
 - Cloudflare API token (DNS-01 certs + external-dns), set in
   `infra/secrets.sops.yaml`
-- GitHub PAT (private repo access for ArgoCD) + GitHub OIDC client for ArgoCD
+- GitHub PAT (private `bbayrakt/homelab-apps` repo access for ArgoCD) + GitHub OIDC client for ArgoCD
   SSO login (GitHub-only, org-restricted; the local admin and password login
   are disabled) + the `argocd_tf_token` for the Terraform provider, all in
   `infra/secrets.sops.yaml`
@@ -405,7 +415,11 @@ terragrunt apply --all    # apply them
 
 App changes: edit `platform/` or `apps/`, push to `main`. ArgoCD deploys. PRs
 touching `platform/` or `apps/` get a diff comment
-(see [PR preview](#pr-preview)).
+(see [PR preview](#pr-preview)). The migrated windrunner applications live in
+the private `bbayrakt/homelab-apps` repository (`apps/<namespace>.yaml`); ArgoCD
+watches it through the `windrunner-apps` ApplicationSet and syncs each path to
+the matching namespace, with the repository's own CI validating YAML and
+manifests before merge.
 
 Version bumps (Renovate PRs on the `env.hcl` pins) apply the same way:
 `terragrunt apply --all` upgrades Talos nodes in place (drain → reboot,
@@ -418,7 +432,7 @@ webhook (shared secret + payload cap; see
 [`infra/addons/README.md`](infra/addons/README.md#argocd-github-webhook)),
 and a second webhook drives Atlantis PR automation
 (`atlantis.icaninto.space`, a Helm release in the k3s management cluster on
-`windrunner` behind SWAG, see
+`windrunner`, public through windrunner's Envoy Gateway, see
 [Atlantis management cluster](#atlantis-management-cluster-k3s)).
 
 Secrets: edit `infra/secrets.sops.yaml` with `sops` (re-encrypts on save). The
@@ -433,11 +447,13 @@ renovate-config-validator). CI runs the same on push/PR.
 ### Atlantis management cluster (k3s)
 
 Atlantis applies `infra/cluster` (Talos/k8s upgrades, Cilium, the Proxmox VMs),
-so it does not live in the cluster it repairs. It runs in a single-node k3s
+so it does not live in the cluster it repairs. It runs in the single-node k3s
 cluster on the `windrunner` VM (192.168.0.23), registered in ArgoCD as cluster
 `windrunner` and deployed from `platform/atlantis/` (chart
-`runatlantis/atlantis` pinned in that Application, namespace `atlantis`). That
-is the only Application whose destination is not the Talos cluster.
+`runatlantis/atlantis` pinned in that Application, namespace `atlantis`). The
+same cluster runs SeaweedFS and the migrated Compose applications; SWAG and
+cloudflare-ddns are retired. Windrunner's Envoy Gateway (`platform/windrunner-network/`)
+owns public ports 80 and 443 plus the qBittorrent and WireGuard listeners.
 
 What lives where:
 
@@ -456,11 +472,12 @@ What lives where:
   holds `ATLANTIS_GH_USER`, `ATLANTIS_GH_TOKEN`, `ATLANTIS_GH_WEBHOOK_SECRET`,
   `ATLANTIS_API_SECRET` and `SOPS_AGE_KEY`, staged by the playbook from the
   VM's `~/appdata/atlantis/atlantis.env`.
-- SWAG keeps terminating TLS: `atlantis.icaninto.space` proxies to the Atlantis
-  NodePort 30414, so the GitHub webhook URL is unchanged. It also runs the
-  Authentik forward-auth check in front of the UI while `POST /events` stays open
-  (GitHub signs its own payloads) — the nginx blocks are in
-  [`platform/authentik/README.md`](platform/authentik/README.md#atlantis-and-the-seaweedfs-admin-ui-swag-host-side).
+- Windrunner's Envoy Gateway terminates TLS for `atlantis.icaninto.space` and
+  routes it to the Atlantis Service; an Envoy `SecurityPolicy` runs Authentik
+  forward auth in front of the UI while the exact `POST /events` route stays
+  open for GitHub's signed webhook deliveries. The outpost check reaches the
+  Talos embedded outpost through the `talos-edge` Backend (192.168.0.200:8080).
+  The Service keeps its NodePort 30414 for the temporary SWAG rollback path.
 
 Bootstrap, from a host with the Talos kubeconfig and the pinned collections
 (`ansible-galaxy collection install -r ansible/requirements.yml`):
@@ -475,14 +492,13 @@ kubectl --kubeconfig infra/cluster/artifacts/kubeconfig \
 ```
 
 Re-runs are safe: they refresh `atlantis-env` after a GitHub token or age key
-rotation and install k3s version bumps. Then merge the PR that touches
-`platform/atlantis/`; ArgoCD creates the `atlantis` app and deploys the
-release. Before the cutover, check the new instance on
-`http://192.168.0.23:30414/healthz`, stop the old container (`docker compose
-down` in `~/appdata/atlantis`), point `$upstream_port` in SWAG's
-`site-confs/atlantis.conf` at `30414` and reload nginx. Rollback is the reverse
-(`docker compose up`, port `4143`); the k3s side keeps nothing worth
-preserving, so open PRs just need a fresh `atlantis plan`.
+rotation and install k3s version bumps. Merge the PRs touching
+`platform/atlantis/` and `platform/windrunner-*`; ArgoCD creates the `atlantis`
+app and deploys the release. The GitHub webhook URL is unchanged
+(`https://atlantis.icaninto.space/events`) and signature-verified through the
+windrunner Envoy Gateway. Rollback to the preserved Compose stack is documented
+below; the k3s side keeps nothing worth preserving, so open PRs just need a
+fresh `atlantis plan`.
 
 #### SeaweedFS
 
@@ -490,12 +506,17 @@ The same k3s cluster hosts the S3 store the repo depends on
 (`platform/seaweedfs/`, chart `seaweedfs` pinned in that Application). Its
 `allInOne` mode is the exact single `weed server -dir=/data -s3` process the
 Docker container ran, now on a 100 Gi `local-path` PVC
-(`seaweedfs-all-in-one-data`) with the `seaweedfs-admin` UI beside it. Only S3
+(`seaweedfs-all-in-one-data`) with the `seaweedfs-admin` UI beside it. S3
 (NodePort 30833), the admin UI (32346) and the metrics endpoint (30924, scraped
-by the Talos k8s-monitoring Alloy) leave the pod network; SWAG keeps
-the TLS certificates, the allowlist and both DNS names, so
-`infra/root.hcl` and Velero keep using
-`https://s3.icaninto.space/` unchanged.
+by the Talos k8s-monitoring Alloy) keep their NodePorts for the rollback path;
+normal traffic enters through windrunner's Envoy Gateway over its ClusterIP
+Services. Envoy `SecurityPolicy` allowlists restrict both `s3.icaninto.space`
+and `seaweedfs.icaninto.space` to LAN, WireGuard and tailnet CIDRs; the admin UI
+is additionally gated by Authentik forward auth, while S3 stays sigv4
+key-authenticated. The names are manual static Cloudflare A records pointing to
+`192.168.0.23` (the router resolves them for LAN/tailnet clients; the FRITZ!Box
+exception for the exact FQDNs is host-side). `infra/root.hcl`, Velero and
+Authentik backups keep using `https://s3.icaninto.space/` unchanged.
 
 The S3 identities are not in git: the playbook renders the
 `seaweedfs-s3-config` Secret (key `seaweedfs_s3_config`, the `-s3.config`
@@ -506,11 +527,28 @@ file) from `infra/secrets.sops.yaml`, which is why it runs under
 The release was cut over on 2026-10-24: the claim was seeded from the old
 `~/appdata/seaweedfs/data` (a throwaway pod mounted the claim while the Docker
 containers were stopped, `rsync -a` into the bound PV, then the pod was
-deleted), and SWAG's `proxy-confs/s3.subdomain.conf` and
-`seaweedfs.subdomain.conf` now point at `172.17.0.1` with ports 30833 and 32346.
-That directory, both containers and their compose services are gone, so the
-claim is the only copy of the buckets — rsync the PV directory off-host if they
-should survive a windrunner reinstall.
+deleted). That directory, both containers and their compose services are gone,
+so the claim is the only copy of the buckets — rsync the PV directory off-host
+if they should survive a windrunner reinstall.
+
+### Windrunner k3s migration (2026-12-31)
+
+The accepted Compose workloads now run in windrunner k3s from
+`bbayrakt/homelab-apps` (pinned image digests, unchanged versions);
+`config`/`data` live in local-path PVCs, media and downloads mount the NAS via
+the `nas-media` RWX PVC, and credentials come from OpenBao through the windrunner
+ESO store. Plex keeps host networking and `/dev/dri`; wg-easy keeps UDP 51820
+and its sysctls (kubelet allowlist in `ansible/windrunner-k3s.yml`); qBittorrent
+keeps 22548 TCP/UDP. The Servarr apps trust Envoy's pod CIDR for
+`X-Forwarded-Proto` in their `config.xml` (`TrustedNetworks=10.42.0.0/16`), and
+`https://s3.icaninto.space` remains the SeaweedFS endpoint for Velero, Authentik
+backups and Terragrunt.
+
+Original Compose (`/home/deschain/docker-compose.yml`), SWAG config and source
+data remain under `/home/deschain/` with all Compose containers stopped; the
+pre-migration backup (including the verified MariaDB dump) is at
+`/var/backups/windrunner-pre-k3s-20261231/`. Two disk-damaged Nextcloud zips
+were accepted as excluded from backup and sync.
 
 ### Dashboard authoring (grafana-dev sandbox)
 

@@ -6,7 +6,7 @@ Installs ArgoCD and the GitOps scaffolding after the Talos cluster exists.
 
 ### **ArgoCD**
 
-ClusterIP only; no LB, the Cilium Gateway fronts it  (`server.insecure` so ArgoCD
+ClusterIP only; no LB, standalone Envoy Gateway fronts it  (`server.insecure` so ArgoCD
 serves plain HTTP behind the Gateway's TLS). Installs the ApplicationSet CRD +
 controller.
 
@@ -158,8 +158,9 @@ creates the `platform` Application and the ApplicationSets, and ArgoCD syncs:
   manifests in its folder, one app per component.
 - `apps` ApplicationSet syncs `apps/` (ArgoCD's HTTPRoute →
   `argocd.icaninto.space`).
-- Cert-manager issues the cert (DNS-01, ~1 min); external-dns creates the
-  `argocd.icaninto.space` A record → `192.168.0.200`.
+- Cert-manager issues the Talos cert (DNS-01, ~1 min) and external-dns creates
+the direct-access LAN records; public hostnames are published by windrunner's
+external-dns to `213.255.219.230` (the windrunner Envoy Gateway public edge).
 
 ## Add a new app
 
@@ -175,6 +176,6 @@ creates the `platform` Application and the ApplicationSets, and ArgoCD syncs:
 ```sh
 kubectl -n argocd get applicationset,application
 kubectl get gateway,ippool,l2announcement
-dig +short argocd.icaninto.space          # -> 192.168.0.200
+dig +short argocd.icaninto.space          # -> 213.255.219.230 (windrunner edge)
 curl -I https://argocd.icaninto.space     # -> 200/302 with valid LE cert
 ```

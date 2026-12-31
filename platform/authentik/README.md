@@ -29,40 +29,31 @@ cluster — see the consumer table at the end.
 
 ## Exposure
 
-Public path: DNS-only Cloudflare record → WAN:443 → SWAG on `windrunner` → `https://192.168.0.200`
-with the original Host header and SNI → gateway `authentik-https` listener → `authentik-server:9000`.
-The gateway terminates TLS; the Service port in `route.yaml` is 80 and maps to container 9000.
+Public path: Cloudflare A record (owned by windrunner external-dns, target `213.255.219.230`)
+→ WAN:443 → windrunner Envoy Gateway TLS termination → plain HTTP to the Talos edge Backend
+`192.168.0.200:8080` with the original Host header → Talos Gateway `edge-http` listener → the
+`authentik` HTTPRoute → `authentik-server:9000`. Talos terminates TLS only on the direct
+`authentik-https` listener on 192.168.0.200:443.
 
-LAN path: a router-local DNS override sends the hostname to 192.168.0.200, so LAN clients speak TLS
-to the gateway directly, with no hairpin through SWAG; the nodes use the same resolver. Remote
-tailnet devices take the public path; the issuer no longer rides the `lan-subnet-router` Connector.
-Consumer pods that call the issuer pin the VIP with `hostAliases`, as `observability` and `headlamp`
-already do, so their discovery and token requests stay on the LAN instead of following the
-public record out through WAN and back.
+LAN path: the Talos edge `authentik-https` listener serves `https://authentik.icaninto.space`
+directly on `192.168.0.200`, and LAN/tailnet clients may reach it through a router override or
+host entry when not using the public hairpin. Consumer pods that call the issuer pin the VIP with
+`hostAliases`, as `observability` and `headlamp` do, so their discovery and token requests stay on
+the LAN instead of going out through WAN and back.
 
-Both routes carry `external-dns.kubernetes.io/controller: "manual-dns"` (external-dns v0.22+ ignores
-the legacy `external-dns.alpha.kubernetes.io` prefix), because the annotation is per object and
-external-dns unions hostnames across routes: one unannotated route still publishes this hostname.
-Without the opt-out, external-dns with policy=sync publishes the cluster's RFC1918 gateway IP and
-fights the hand-made record. It deletes the A/TXT records it owns on the first sync after the
-opt-out lands, so the Cloudflare A record goes in once they are gone.
-Put the router override in place first: LAN clients resolve through it, and until it exists the
-merge leaves them without the name. cert-manager is not affected: DNS-01 issues `authentik-tls`
-from a TXT challenge, not from the A record.
-
-Host-side steps, none of them in this repo:
-
-- The router-local DNS override above, first.
-- SWAG `proxy-confs/authentik.subdomain.conf`: `proxy_pass https://192.168.0.200`, the original `Host`
-  header, SNI set to the hostname, and the websocket upgrade headers. The upstream must be HTTPS: on
-  plain HTTP `redirect.yaml` answers 301 to itself and the browser loops.
-- A SWAG certificate covering `authentik.icaninto.space`.
-- The Cloudflare A record, created by hand after external-dns has dropped its own.
+Both Talos routes carry `external-dns.kubernetes.io/controller: "manual-dns"` (external-dns v0.22+
+ignores the legacy `external-dns.alpha.kubernetes.io` prefix), because the annotation is per object
+and external-dns unions hostnames across routes: one unannotated route would let Talos
+external-dns publish the RFC1918 gateway VIP and fight the public record. The public record is
+created and owned by windrunner external-dns from the windrunner route; the Talos direct routes
+opt out so the two controllers cannot overwrite each other. cert-manager is not affected: DNS-01
+issues `authentik-tls` from a TXT challenge, not from the A record; both cert-managers issue their
+own `authentik-tls` Secret in their cluster's gateway namespace.
 
 Hardening for the public leg: TOTP is mandatory at login (`mfa.yaml`) and no signup or enrolment
 flow is bound, so an anonymous visitor has only credentials to attack, and the recovery flow still
-issues a session without TOTP (see Accounts). Add SWAG `limit_req` to the proxy conf, and
-optionally 403 `/if/admin/` and `/admin/` there; the LAN path keeps full admin through the VIP.
+issues a session without TOTP (see Accounts). The former SWAG nginx host-side steps are retired;
+windrunner's Envoy Gateway implements the public edge now.
 
 ## Seeding (one-time, after OpenBao is up)
 
@@ -222,62 +213,40 @@ never sees authentik. `forward-auth.yaml` creates the providers and assigns them
 outpost, which runs in-process in the `server` pods — no managed outpost, so `serviceAccount.create:`
 stays `false`.
 
-In the cluster the check is the Gateway API `ExternalAuth` filter (GEP-1494, Cilium 1.20) on the app's
-HTTPRoute, pointing at `authentik-server` port 80, path `/outpost.goauthentik.io/auth/envoy`:
+Standalone Envoy Gateway gates the app routes with an Envoy `SecurityPolicy` `extAuth` block
+(`/outpost.goauthentik.io/auth/envoy`):
 
-| Host | Route | Gate |
+| Host | Cluster / Route | Gate |
 |---|---|---|
-| `longhorn.icaninto.space` | chart-rendered, via `httproute.filters` in `platform/longhorn/application.yaml` | Gateway |
-| `cf2cnp.icaninto.space` | `platform/hubble-observer/cf2cnp-httproute.yaml` | Gateway |
-| `hubble.icaninto.space` | `platform/hubble-ui/httproute.yaml` | Gateway |
+| `longhorn.icaninto.space` | Talos, chart-rendered HTTPRoute | Talos `SecurityPolicy` → `authentik-server:80` |
+| `cf2cnp.icaninto.space` | Talos, `platform/hubble-observer/cf2cnp-httproute.yaml` | Talos `SecurityPolicy` → `authentik-server:80` |
+| `hubble.icaninto.space` | Talos, `platform/hubble-ui/httproute.yaml` | Talos `SecurityPolicy` → `authentik-server:80` |
+| `atlantis.icaninto.space` | windrunner, `platform/windrunner-network/route-atlantis.yaml` | `SecurityPolicy atlantis-auth` → `Backend talos-edge:8080` |
+| `seaweedfs.icaninto.space` | windrunner, `security-policy-seaweedfs.yaml` | `SecurityPolicy seaweedfs-admin-auth` → `Backend talos-edge:8080` |
 
-Three things make it work, and each is easy to break:
+How it fits together:
 
-- `httproutes` comes from the **experimental** Gateway API channel (`infra/cluster/addons.tf`). The
-  standard CRD prunes `externalAuth`, and the route then quietly has no filter.
-- `/outpost.goauthentik.io` on each of those hostnames must reach `authentik-server` **without** the
-  filter: that is where the login flow and its assets are served. `outpost-httproute.yaml` owns one
-  route per host, because a Gateway listener pins exactly one hostname.
-- the app namespaces reference that Service across namespaces, which `reference-grant.yaml` allows.
-
-`hubble-ui`'s tailnet Ingress is gone for the same reason: it went straight to the proxy pod, past
-the check. Tailnet devices use the LAN hostname through the `lan-subnet-router` Connector.
-
-### Atlantis and the SeaweedFS admin UI (SWAG, host-side)
-
-Both are fronted by SWAG on `windrunner`, which this repo does not manage, so their gate is an nginx
-config instead of a route. The providers exist (above); add the forward-auth blocks to
-`proxy-confs/atlantis.subdomain.conf` and `proxy-confs/seaweedfs.subdomain.conf`:
-
-```nginx
-location /outpost.goauthentik.io {
-    proxy_pass https://authentik.icaninto.space;
-    proxy_set_header Host $host;
-    proxy_set_header X-Original-URL $scheme://$http_host$request_uri;
-    proxy_set_header X-Original-Method $request_method;
-    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-    proxy_set_header X-Forwarded-Proto $scheme;
-}
-
-location / {
-    auth_request /outpost.goauthentik.io/auth/nginx;
-    error_page 401 = @authentik_signin;
-    auth_request_set $authentik_cookie $upstream_http_set_cookie;
-    add_header Set-Cookie $authentik_cookie;
-    # ... the proxy_pass the app already has stays here
-}
-
-location @authentik_signin {
-    internal;
-    add_header Set-Cookie $authentik_cookie;
-    return 302 /outpost.goauthentik.io/start?rd=$request_uri;
-}
-```
-
-**Atlantis needs `/events` exempt.** GitHub posts the webhook there unauthenticated and Atlantis
-checks its own `X-Hub-Signature`; without an `auth_request off;` location for it, GitHub gets a login
-redirect instead of a 200 and every PR stops reporting. `s3.icaninto.space` is deliberately not
-gated: it is an S3 API with sigv4 keys, and Velero and Terragrunt cannot log in through a browser.
+- The Talos `SecurityPolicy` targets the route and points `extAuth.http.backendRefs` at
+  `authentik-server` port 80; the app's `/outpost.goauthentik.io` flow path reaches the outpost
+  unauthenticated through `outpost-httproute.yaml` (one route per hostname).
+- For the windrunner-gated hosts, the windrunner `SecurityPolicy` calls the outpost through the
+  `talos-edge` Backend (`192.168.0.200:8080`, Talos `edge-http` listener). The matching
+  `authentik-outpost-atlantis` and `authentik-outpost-seaweedfs` routes on Talos serve the login flow,
+  while the windrunner `atlantis-outpost` / `seaweedfs-admin-outpost` routes forward
+  `/outpost.goauthentik.io` to the same Backend.
+- Cross-namespace Service references need a `ReferenceGrant` in the backend namespace: Talos
+  `reference-grant.yaml` plus windrunner `reference-grant-atlantis.yaml` and
+  `reference-grant-seaweedfs.yaml`.
+- The windrunner `EnvoyProxy` filter order puts `envoy.filters.http.rbac` before
+  `envoy.filters.http.ext_authz`, so SeaweedFS CIDR denials return `403 RBAC: access denied` instead
+  of redirecting disallowed clients to the login page; `ClientTrafficPolicy public` sets
+  `X-Forwarded-Proto: https` early for the Servarr-family redirects.
+- `s3.icaninto.space` is deliberately not gated by extAuth: it is an S3 API with sigv4 keys, and
+  Velero, Authentik backups and Terragrunt cannot log in through a browser. Its SecurityPolicy
+  enforces only the LAN/WireGuard/tailnet CIDR allowlist.
+- `Atlantis` `/events` is exempt: GitHub posts webhook deliveries there unauthenticated and Atlantis
+  verifies its own `X-Hub-Signature`; the `atlantis-webhook` route matches `POST /events` and has no
+  extAuth policy, so signed deliveries reach Atlantis while the UI still requires Authentik.
 
 ## Accounts
 
@@ -320,12 +289,15 @@ curl -v --resolve authentik.icaninto.space:443:192.168.0.200 \
   https://authentik.icaninto.space/-/health/ready/     # gateway listener, DNS bypassed
 ```
 
-`--resolve` needs no DNS, so a 200 there proves the listener and certificate before either override
-is in place. After the host-side steps, check both paths:
+`--resolve` needs no DNS, so a 200 there proves the Talos listener and certificate before either
+public edge or router override is in place. Check both paths:
 
 ```sh
-dig +short authentik.icaninto.space                      # outside: the SWAG target, LAN: 192.168.0.200
-curl -I https://authentik.icaninto.space/-/health/ready/ # from outside and from the LAN
+dig +short authentik.icaninto.space                      # public windrunner edge target
+dig +short seaweedfs.icaninto.space s3.icaninto.space   # private 192.168.0.23
+curl -I https://authentik.icaninto.space/-/health/ready/ # through the public edge
+curl --resolve authentik.icaninto.space:443:192.168.0.200 \
+  -I https://authentik.icaninto.space/-/health/ready/    # direct Talos edge
 ```
 
 Then sign in at https://authentik.icaninto.space as `akadmin`, check Admin → Blueprints shows the
@@ -340,5 +312,4 @@ demands a TOTP device.
 | Grafana | `auth.generic_oauth` → authentik; tailnet path keeps `auth.proxy` |
 | Headlamp | OIDC + Talos `KubeAuthenticationConfig` JWT authenticator on this issuer, `rbac.yaml` identities |
 | OpenBao | `auth/oidc` config in the OpenBaoCluster self-init + the tenant `sso-<tenant>` roles |
-| Longhorn, Hubble UI, CF2CNP | proxy provider + Gateway `ExternalAuth` filter → embedded outpost |
-| Atlantis, SeaweedFS admin | proxy provider + `auth_request` in SWAG (host-side nginx) |
+| Longhorn, Hubble UI, CF2CNP, Atlantis, SeaweedFS admin | proxy provider + Envoy Gateway `SecurityPolicy` `extAuth` → embedded outpost |

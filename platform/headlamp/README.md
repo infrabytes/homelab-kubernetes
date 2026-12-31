@@ -33,9 +33,9 @@ credential — and RBAC decides what each user sees.
 
 1. Headlamp redirects to
    `https://authentik.icaninto.space/application/o/headlamp/`. The pod pins
-   the gateway VIP for that hostname via `hostAliases`, so its discovery and
-   token requests stay on the LAN instead of going out through WAN to SWAG and
-   back.
+   the Talos gateway VIP for that hostname via `hostAliases`, so its discovery and
+   token requests stay on the LAN instead of going out through WAN to the
+   public edge and back.
 2. Authentik authenticates the user with their local account and TOTP.
    `sub_mode: user_username` makes `preferred_username` the account's login.
 3. Headlamp forwards the token to the API server, which validates it against

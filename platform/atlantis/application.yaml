@@ -20,7 +20,6 @@ spec:
         defaultTFDistribution: opentofu
         defaultTFVersion: "1.13.13"
         atlantisUrl: https://atlantis.icaninto.space
-        # SWAG terminates TLS on the host and proxies to this NodePort.
         service:
           type: NodePort
           nodePort: 30414

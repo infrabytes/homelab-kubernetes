@@ -38,7 +38,7 @@ spec:
           service:
             type: NodePort
             nodePorts:
-              s3: 30833               # SWAG upstream for s3.icaninto.space
+              s3: 30833               # Rollback NodePort; windrunner Envoy Gateway uses the ClusterIP
               metrics: 30924          # Talos k8s-monitoring Alloy scrape (platform/k8s-monitoring/application.yaml)
           # Sizing: one docker stats sample (594MiB RSS, 2026-10-24); no host p95 history, so the limit is headroom.
           resources:
@@ -50,13 +50,12 @@ spec:
               memory: 960Mi
         admin:
           enabled: true
-          # `weed admin` since 4.46 refuses a non-loopback bind without auth; SWAG's allowlist is the gate.
           allowInsecureBind: true
           masters: seaweedfs-all-in-one:9333
           service:
             type: NodePort
             nodePorts:
-              http: 32346             # SWAG upstream for seaweedfs.icaninto.space
+              http: 32346             # Rollback NodePort; windrunner Envoy Gateway uses the ClusterIP
           resources:
             requests:
               cpu: 10m

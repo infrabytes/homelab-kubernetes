@@ -11,7 +11,7 @@ is order-independent and runs in parallel).
 | `viewer-kubeconfig`    | Mints the view-only `viewer@talos-cluster` client cert (CSR API) + kubeconfig |
 | `addons`               | Installs ArgoCD, Cert Manager and ExternalDNS to bootstrap ArgoCD        |
 | `grafana-cloud-config` | Grafana Cloud **watchdog** (Talos folder, PVE-maintenance dashboard + rules, cluster-heartbeat rule) via the grafana/grafana provider; no cluster dependency |
-| `argocd-config`        | Configures ArgoCD resources (ApplicationSets); runs after ArgoCD exists  |
+| `argocd-config`        | Configures ArgoCD resources (ApplicationSets, including the private windrunner-apps repo/project); runs after ArgoCD exists |
 
 Run everything with one command from this directory:
 
