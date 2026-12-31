@@ -194,6 +194,10 @@ locals {
     # (foodie project/appset, see infra/argocd-config/README.md).
     foodie_repo_url = try(local.secrets.foodie_repo_url, "")
     foodie_pat      = try(local.secrets.foodie_pat, "")
+    # Private windrunner application repo (Git directory source): URL + PAT in
+    # SOPS (windrunner-apps project/appset, see infra/argocd-config/README.md).
+    windrunner_apps_repo_url = try(local.secrets.windrunner_apps_repo_url, "")
+    windrunner_apps_pat      = try(local.secrets.windrunner_apps_pat, "")
   }
 
   viewer_kubeconfig = {
