@@ -122,9 +122,7 @@ data "helm_template" "cilium" {
     l2announcements:
       enabled: true
     gatewayAPI:
-      enabled: true
-      enableAlpn: true
-      enableAppProtocol: true
+      enabled: false
     # WireGuard encryption (pod-to-pod + node-to-node). Talos ships
     # CONFIG_WIREGUARD=y and keys are generated at agent runtime, so the render
     # stays deterministic.

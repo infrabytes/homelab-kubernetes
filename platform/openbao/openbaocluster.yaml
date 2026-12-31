@@ -100,8 +100,8 @@ spec:
         ports:
           - port: 8202
             protocol: TCP
-    # Gateway → 8200 is a companion CiliumNetworkPolicy (openbao-allow-gateway-ingress.yaml):
-    # the Cilium Gateway's envoy is host-network, so a namespaceSelector peer cannot match it.
+    # Gateway -> 8200 is a companion CiliumNetworkPolicy (openbao-allow-gateway-ingress.yaml):
+    # the operator's NetworkPolicy cannot select the standalone Envoy proxy pods.
     egressRules:
       # OIDC issuer hairpin: the operator CR has no hostAliases, so OpenBao
       # resolves authentik.icaninto.space publicly (WAN → SWAG → Authentik).

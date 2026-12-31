@@ -267,17 +267,15 @@ boots with (no separate ingress/load-balancer components):
   `l2announcements.enabled`; a `CiliumLoadBalancerIPPool` elects addresses from
   `192.168.0.200-192.168.0.219` (must stay outside the router DHCP range) and a
   `CiliumL2AnnouncementPolicy` advertises them via ARP on the LAN.
-- **Gateway API** (Envoy): the Cilium chart enables `gatewayAPI.*`; the Gateway
-  API CRDs (pinned to the version Cilium 1.20 documents, `v1.6.1`) are fetched
-  by `addons.tf` and embedded as a controlplane inline manifest **before** the
-  Cilium manifest. A `Gateway` (`platform/network/gateway.yaml`) with fixed
-  address `192.168.0.200` terminates HTTP/HTTPS; apps get `HTTPRoute`s. After
-  adding a listener, check that it shows up in the Gateway's `status.listeners`
-  and that its `HTTPRoute`s get `Accepted=True` — Cilium's gateway controller can
-  keep serving a stale listener set (the listener and its route status stay
-  empty, external-dns then never creates the record, and the hostname is
-  unreachable). `kubectl -n kube-system rollout restart deploy/cilium-operator`
-  re-reconciles it.
+- **Gateway API** (Envoy): standalone Envoy Gateway (`platform/envoy-gateway/`) is
+  the Gateway API implementation; the Cilium chart's `gatewayAPI.enabled` is off.
+  The Gateway API CRDs (pinned to `gateway_api_crds_version`, standard channel)
+  are fetched by `addons.tf` and embedded as a controlplane inline manifest
+  **before** the Cilium manifest. A `Gateway` (`platform/network/gateway.yaml`)
+  with fixed address `192.168.0.200` terminates HTTP/HTTPS on the Envoy proxy
+  pods, and apps get `HTTPRoute`s plus Envoy `SecurityPolicy`/`EnvoyProxy`
+  resources as needed. After adding a listener, check the Gateway's
+  `status.listeners` and the `HTTPRoute` `Accepted=True` conditions.
 - **TLS + DNS**: cert-manager (Let's Encrypt DNS-01 via Cloudflare) issues certs
   for LAN-only hostnames; external-dns creates/updates Cloudflare records from
   Gateways/HTTPRoutes. Both are GitOps-managed (see below).

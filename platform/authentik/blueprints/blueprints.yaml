@@ -322,7 +322,7 @@ data:
       # Apps that cannot speak OIDC. The reverse proxy still forwards the app traffic itself and
       # only asks the outpost whether the browser session may pass, so internal_host stays empty
       # (forward auth is exclusive with it) and external_host is the URL the app is served on.
-      # longhorn, cf2cnp and hubble are gated at the Cilium Gateway (outpost-httproute.yaml);
+      # longhorn, cf2cnp and hubble are gated at the Envoy Gateway (outpost-httproute.yaml + SecurityPolicies);
       # atlantis and seaweedfs are gated by SWAG on windrunner, a host-side nginx config.
       - model: authentik_providers_proxy.proxyprovider
         id: forward-longhorn
