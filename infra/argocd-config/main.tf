@@ -240,7 +240,7 @@ resource "argocd_application_set" "windrunner_apps" {
     generator {
       git {
         repo_url = var.windrunner_apps_repo_url
-        revision = "main"
+        revision = "deploy"
         directory {
           path = "apps/*"
         }
@@ -255,7 +255,7 @@ resource "argocd_application_set" "windrunner_apps" {
         project = "windrunner-apps"
         source {
           repo_url        = var.windrunner_apps_repo_url
-          target_revision = "main"
+          target_revision = "deploy"
           path            = "{{path}}"
           directory {
             recurse = true

@@ -98,4 +98,8 @@ automated sync into the registered `windrunner` k3s cluster). The private repo
 holds only migrated application manifests; PVs, controllers,
 ClusterSecretStores and other cluster-scoped resources stay in this repository.
 `windrunner_apps_pat` is a fine-grained bbayrakt token with Contents:read on
-that repository.
+that repository. ArgoCD tracks the repository's `deploy` branch rather than
+`main`: the repository's `validate` workflow verifies YAML/kubeconform on a
+push to `main` and only on success advances `deploy` to that commit, so
+invalid main commits never reach ArgoCD without needing branch protection
+(not available on GitHub Free private repositories).
