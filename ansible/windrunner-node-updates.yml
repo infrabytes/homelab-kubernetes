@@ -306,13 +306,7 @@
               failed_when: false
 
             - name: Uncordon the windrunner node
-              kubernetes.core.k8s_drain:
-                kubeconfig: "{{ windrunner_kubeconfig }}"
-                name: windrunner
-                state: uncordon
-              delegate_to: localhost
-              become: false
-              failed_when: false
+              ansible.builtin.include_tasks: tasks/windrunner-maintenance/uncordon-windrunner.yml
 
         - name: Lift the maintenance silences
           ansible.builtin.include_tasks: tasks/windrunner-maintenance/silences.yml

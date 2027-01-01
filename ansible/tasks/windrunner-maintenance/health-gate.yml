@@ -46,8 +46,8 @@
   become: false
   check_mode: false
   loop:
-    - { name: atlantis, namespace: atlantis }
-    - { name: seaweedfs-all-in-one, namespace: seaweedfs }
+    - {name: atlantis, namespace: atlantis}
+    - {name: seaweedfs-all-in-one, namespace: seaweedfs}
   loop_control:
     label: "{{ item.namespace }}/{{ item.name }}"
   when: not ansible_check_mode
