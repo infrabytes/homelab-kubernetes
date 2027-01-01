@@ -43,7 +43,6 @@ if [ -n "$CURRENT" ] && ! echo "$CURRENT" | grep -q 'git@github.com:infrabytes/h
 fi
 
 sudo install -d -o deschain -g deschain -m 0700 /var/lib/windrunner-node-updates
-sudo install -d -o deschain -g deschain -m 0755 /run/windrunner-node-updates
 
 sudo install -m 644 "$REPO/ansible/systemd/proxmox-node-updates.service" /etc/systemd/system/
 sudo install -m 644 "$REPO/ansible/systemd/proxmox-node-updates.timer" /etc/systemd/system/

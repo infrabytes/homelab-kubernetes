@@ -15,6 +15,6 @@ case "$phase" in
 esac
 
 cd ~/homelab/homelab-kubernetes/ansible
-exec flock -n /run/windrunner-node-updates/lock ~/.local/bin/sops exec-env \
+exec flock -n /var/lib/windrunner-node-updates/lock ~/.local/bin/sops exec-env \
   ../infra/secrets.sops.yaml \
   "~/.local/share/proxmox-maintenance/venv/bin/ansible-playbook -i inventory.json $playbook $*"

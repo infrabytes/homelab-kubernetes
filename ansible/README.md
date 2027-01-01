@@ -134,7 +134,7 @@ live in `infra/grafana-cloud-config/`.
 The Saturday 04:00 Europe/Vienna `windrunner-node-updates.timer`
 (`Persistent=false`, missed windows skipped) starts
 `windrunner-node-updates.service`; `run-windrunner-maintenance.sh` takes the
-`flock -n` lock on `/run/windrunner-node-updates/lock` and wraps
+`flock -n` lock on `/var/lib/windrunner-node-updates/lock` and wraps
 `sops exec-env`. The legacy `~/homelab/ansible/patching.yml` and its plaintext
 token file are left untouched.
 
