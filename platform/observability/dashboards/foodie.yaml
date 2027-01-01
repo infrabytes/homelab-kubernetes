@@ -41,7 +41,7 @@ data:
       "refresh": "1m",
       "schemaVersion": 39,
       "tags": ["foodie","agents"],
-      "templating": {"list":[{"allValue":"(foodie-agent|foodie-sourcing-agent)","current":{"selected":true,"text":"All","value":"$__all"},"includeAll":true,"label":"Agent","multi":false,"name":"agent","options":[],"query":"foodie-agent : Recipe agent, foodie-sourcing-agent : Sourcing agent","refresh":0,"type":"custom"}]},
+      "templating": {"list":[{"allValue":"(foodie-agent|foodie-sourcing-agent)","current":{"selected":true,"text":"All","value":"$__all"},"includeAll":true,"label":"Agent","multi":false,"name":"agent","options":[],"query":"Recipe agent : foodie-agent, Sourcing agent : foodie-sourcing-agent","refresh":0,"type":"custom"}]},
       "time": {"from":"now-6h","to":"now"},
       "timezone": "browser",
       "title": "Foodie agents",
