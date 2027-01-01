@@ -1,0 +1,46 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: tempo
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://grafana-community.github.io/helm-charts
+    chart: tempo
+    targetRevision: 3.2.2
+    helm:
+      releaseName: tempo
+      values: |
+        tempo:
+          retention: 72h
+          reportingEnabled: false
+          # New component (2027-01-01): initial estimate; re-measure after two weeks.
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 512Mi
+        # NFS export squashes to 65534, so kubelet's fsGroup chown never matches (same as loki).
+        securityContext:
+          runAsUser: 10001
+          runAsGroup: 10001
+          fsGroup: null
+          fsGroupChangePolicy: null
+          runAsNonRoot: true
+        persistence:
+          enabled: true
+          storageClassName: nfs-nas
+          size: 10Gi
+          annotations: {}
+        # NFS volume must stay out of Velero fs-backup; kopia would read it off the NAS.
+        podAnnotations:
+          backup.velero.io/backup-volumes-excludes: storage
+  destination:
+    namespace: observability
+    server: https://kubernetes.default.svc
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

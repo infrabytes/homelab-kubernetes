@@ -359,3 +359,8 @@ data:
         type: loki
         access: proxy
         url: http://loki.observability.svc.cluster.local:3100
+      - name: tempo
+        uid: tempo
+        type: tempo
+        access: proxy
+        url: http://tempo.observability.svc.cluster.local:3200
