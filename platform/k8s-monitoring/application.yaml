@@ -206,8 +206,37 @@ spec:
                     {"__address__" = "192.168.0.12:9100", "instance" = "proxmox02"},
                     {"__address__" = "192.168.0.13:9100", "instance" = "proxmox03"},
                     {"__address__" = "192.168.0.14:9100", "instance" = "proxmox04"},
+                    {"__address__" = "192.168.0.21:9100", "instance" = "proxmox"},
                   ]
                   job_name = "pve-node"
+                  forward_to = [prometheus.remote_write.prometheus.receiver]
+                }
+
+                prometheus.scrape "pve_exporter_cluster" {
+                  targets = [
+                    {"__address__" = "pve-exporter.observability.svc.cluster.local:9221", "instance" = "pve-cluster"},
+                  ]
+                  job_name = "pve-exporter"
+                  metrics_path = "/pve"
+                  params = {
+                    target = ["192.168.0.11"],
+                    module = ["default"],
+                    cluster = ["1"],
+                  }
+                  forward_to = [prometheus.remote_write.prometheus.receiver]
+                }
+
+                prometheus.scrape "pve_exporter_standalone" {
+                  targets = [
+                    {"__address__" = "pve-exporter.observability.svc.cluster.local:9221", "instance" = "pve-standalone"},
+                  ]
+                  job_name = "pve-exporter"
+                  metrics_path = "/pve"
+                  params = {
+                    target = ["192.168.0.21"],
+                    module = ["standalone"],
+                    cluster = ["1"],
+                  }
                   forward_to = [prometheus.remote_write.prometheus.receiver]
                 }
 

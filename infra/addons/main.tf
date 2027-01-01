@@ -374,3 +374,27 @@ resource "kubernetes_secret_v1" "grafana_github_token" {
     token = var.github_grafana_token
   }
 }
+
+# Terraform-owned so the exporter pod starts only after its config Secret exists.
+resource "kubernetes_secret_v1" "pve_exporter_config" {
+  metadata {
+    name      = "pve-exporter-config"
+    namespace = kubernetes_namespace_v1.observability.metadata[0].name
+  }
+  data = {
+    "pve.yml" = yamlencode({
+      default = {
+        user        = "pve-exporter@pve"
+        token_name  = "exporter"
+        token_value = var.proxmox_pve_exporter_token_cluster
+        verify_ssl  = false
+      }
+      standalone = {
+        user        = "pve-exporter@pve"
+        token_name  = "exporter"
+        token_value = var.proxmox_pve_exporter_token_standalone
+        verify_ssl  = false
+      }
+    })
+  }
+}

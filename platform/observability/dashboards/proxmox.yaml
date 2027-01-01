@@ -1,0 +1,231 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: proxmox
+  namespace: observability
+data:
+  proxmox.json: |-
+    {
+      "annotations": {"list": []},
+      "editable": true,
+      "graphTooltip": 0,
+      "id": null,
+      "links": [],
+      "panels": [
+        {"id": 1, "type": "row", "title": "Host fleet", "collapsed": false, "gridPos": {"h": 1, "w": 24, "x": 0, "y": 0}, "panels": []},
+        {
+          "id": 2,
+          "type": "table",
+          "title": "Proxmox hosts",
+          "description": "node_exporter status and hardware telemetry for all five PVE hosts.",
+          "gridPos": {"h": 9, "w": 24, "x": 0, "y": 1},
+          "datasource": {"type": "prometheus", "uid": "victoriametrics"},
+          "targets": [
+            {"refId": "A", "expr": "max by (instance) (up{job=\"pve-node\"})", "instant": true, "range": false, "format": "table", "datasource": {"type": "prometheus", "uid": "victoriametrics"}},
+            {"refId": "B", "expr": "100 * (1 - avg by (instance) (rate(node_cpu_seconds_total{job=\"pve-node\",mode=\"idle\"}[5m])))", "instant": true, "range": false, "format": "table", "datasource": {"type": "prometheus", "uid": "victoriametrics"}},
+            {"refId": "C", "expr": "100 * (1 - node_memory_MemAvailable_bytes{job=\"pve-node\"} / node_memory_MemTotal_bytes{job=\"pve-node\"})", "instant": true, "range": false, "format": "table", "datasource": {"type": "prometheus", "uid": "victoriametrics"}},
+            {"refId": "D", "expr": "max by (instance) (100 * (1 - node_filesystem_avail_bytes{job=\"pve-node\",mountpoint=\"/\"} / node_filesystem_size_bytes{job=\"pve-node\",mountpoint=\"/\"}))", "instant": true, "range": false, "format": "table", "datasource": {"type": "prometheus", "uid": "victoriametrics"}},
+            {"refId": "E", "expr": "max by (instance) (node_hwmon_temp_celsius{job=\"pve-node\",chip=~\".*coretemp.*\"})", "instant": true, "range": false, "format": "table", "datasource": {"type": "prometheus", "uid": "victoriametrics"}},
+            {"refId": "F", "expr": "sum by (instance) (rate(node_rapl_joules_total{job=\"pve-node\",rapl_zone=\"package\"}[5m]))", "instant": true, "range": false, "format": "table", "datasource": {"type": "prometheus", "uid": "victoriametrics"}}
+          ],
+          "transformations": [
+            {"id": "joinByField", "options": {"byField": "instance", "mode": "outer"}},
+            {"id": "organize", "options": {"excludeByName": {"Time": true}, "renameByName": {"instance": "Host", "Value #A": "Up", "Value #B": "CPU %", "Value #C": "Memory %", "Value #D": "Root FS %", "Value #E": "Max core temp (C)", "Value #F": "Package power (W)"}}}
+          ],
+          "fieldConfig": {"defaults": {}, "overrides": [
+            {"matcher": {"id": "byName", "options": "CPU %"}, "properties": [{"id": "unit", "value": "percent"}]},
+            {"matcher": {"id": "byName", "options": "Memory %"}, "properties": [{"id": "unit", "value": "percent"}]},
+            {"matcher": {"id": "byName", "options": "Root FS %"}, "properties": [{"id": "unit", "value": "percent"}]},
+            {"matcher": {"id": "byName", "options": "Max core temp (C)"}, "properties": [{"id": "unit", "value": "celsius"}]},
+            {"matcher": {"id": "byName", "options": "Package power (W)"}, "properties": [{"id": "unit", "value": "watt"}]},
+            {"matcher": {"id": "byName", "options": "Up"}, "properties": [{"id": "mappings", "value": [{"type": "value", "options": {"0": {"text": "DOWN", "color": "red"}, "1": {"text": "UP", "color": "green"}}}]}]}
+          ]},
+          "options": {"showHeader": true, "cellHeight": "sm"}
+        },
+        {"id": 3, "type": "row", "title": "Guests", "collapsed": false, "gridPos": {"h": 1, "w": 24, "x": 0, "y": 10}, "panels": []},
+        {
+          "id": 4,
+          "type": "table",
+          "title": "Proxmox guests",
+          "description": "Guest state and resource usage from the Proxmox API.",
+          "gridPos": {"h": 11, "w": 24, "x": 0, "y": 11},
+          "datasource": {"type": "prometheus", "uid": "victoriametrics"},
+          "targets": [
+            {"refId": "A", "expr": "pve_guest_info{job=\"pve-exporter\"}", "instant": true, "range": false, "format": "table", "datasource": {"type": "prometheus", "uid": "victoriametrics"}},
+            {"refId": "B", "expr": "pve_up{job=\"pve-exporter\",id=~\"qemu/.*|lxc/.*\"}", "instant": true, "range": false, "format": "table", "datasource": {"type": "prometheus", "uid": "victoriametrics"}},
+            {"refId": "C", "expr": "100 * pve_cpu_usage_ratio{job=\"pve-exporter\",id=~\"qemu/.*|lxc/.*\"}", "instant": true, "range": false, "format": "table", "datasource": {"type": "prometheus", "uid": "victoriametrics"}},
+            {"refId": "D", "expr": "pve_cpu_usage_limit{job=\"pve-exporter\",id=~\"qemu/.*|lxc/.*\"}", "instant": true, "range": false, "format": "table", "datasource": {"type": "prometheus", "uid": "victoriametrics"}},
+            {"refId": "E", "expr": "pve_memory_usage_bytes{job=\"pve-exporter\",id=~\"qemu/.*|lxc/.*\"}", "instant": true, "range": false, "format": "table", "datasource": {"type": "prometheus", "uid": "victoriametrics"}},
+            {"refId": "F", "expr": "pve_memory_size_bytes{job=\"pve-exporter\",id=~\"qemu/.*|lxc/.*\"}", "instant": true, "range": false, "format": "table", "datasource": {"type": "prometheus", "uid": "victoriametrics"}},
+            {"refId": "G", "expr": "pve_disk_usage_bytes{job=\"pve-exporter\",id=~\"qemu/.*|lxc/.*\"}", "instant": true, "range": false, "format": "table", "datasource": {"type": "prometheus", "uid": "victoriametrics"}},
+            {"refId": "H", "expr": "pve_disk_size_bytes{job=\"pve-exporter\",id=~\"qemu/.*|lxc/.*\"}", "instant": true, "range": false, "format": "table", "datasource": {"type": "prometheus", "uid": "victoriametrics"}}
+          ],
+          "transformations": [
+            {"id": "joinByField", "options": {"byField": "id", "mode": "outer"}},
+            {"id": "organize", "options": {"excludeByName": {"Time": true, "template": true, "tags": true}, "renameByName": {"id": "Guest", "name": "Name", "node": "Node", "type": "Type", "Value #B": "Running", "Value #C": "CPU %", "Value #D": "CPU cores", "Value #E": "Memory used", "Value #F": "Memory total", "Value #G": "Disk used", "Value #H": "Disk total"}}}
+          ],
+          "fieldConfig": {"defaults": {}, "overrides": [
+            {"matcher": {"id": "byName", "options": "CPU %"}, "properties": [{"id": "unit", "value": "percent"}]},
+            {"matcher": {"id": "byName", "options": "Memory used"}, "properties": [{"id": "unit", "value": "bytes"}]},
+            {"matcher": {"id": "byName", "options": "Memory total"}, "properties": [{"id": "unit", "value": "bytes"}]},
+            {"matcher": {"id": "byName", "options": "Disk used"}, "properties": [{"id": "unit", "value": "bytes"}]},
+            {"matcher": {"id": "byName", "options": "Disk total"}, "properties": [{"id": "unit", "value": "bytes"}]},
+            {"matcher": {"id": "byName", "options": "Running"}, "properties": [{"id": "mappings", "value": [{"type": "value", "options": {"0": {"text": "STOPPED", "color": "red"}, "1": {"text": "RUNNING", "color": "green"}}}]}]}
+          ]},
+          "options": {"showHeader": true, "cellHeight": "sm"}
+        },
+        {
+          "id": 5,
+          "type": "timeseries",
+          "title": "Guest network receive",
+          "gridPos": {"h": 8, "w": 12, "x": 0, "y": 22},
+          "datasource": {"type": "prometheus", "uid": "victoriametrics"},
+          "targets": [
+            {"refId": "A", "expr": "rate(pve_network_receive_bytes_total{job=\"pve-exporter\",id=~\"qemu/.*|lxc/.*\"}[5m])", "legendFormat": "{{id}}", "datasource": {"type": "prometheus", "uid": "victoriametrics"}}
+          ],
+          "fieldConfig": {"defaults": {"unit": "Bps"}, "overrides": []},
+          "options": {"legend": {"displayMode": "list", "placement": "bottom", "calcs": []}, "tooltip": {"mode": "multi", "sort": "desc"}}
+        },
+        {
+          "id": 6,
+          "type": "timeseries",
+          "title": "Guest network transmit",
+          "gridPos": {"h": 8, "w": 12, "x": 12, "y": 22},
+          "datasource": {"type": "prometheus", "uid": "victoriametrics"},
+          "targets": [
+            {"refId": "A", "expr": "rate(pve_network_transmit_bytes_total{job=\"pve-exporter\",id=~\"qemu/.*|lxc/.*\"}[5m])", "legendFormat": "{{id}}", "datasource": {"type": "prometheus", "uid": "victoriametrics"}}
+          ],
+          "fieldConfig": {"defaults": {"unit": "Bps"}, "overrides": []},
+          "options": {"legend": {"displayMode": "list", "placement": "bottom", "calcs": []}, "tooltip": {"mode": "multi", "sort": "desc"}}
+        },
+        {"id": 7, "type": "row", "title": "Cluster and storage", "collapsed": false, "gridPos": {"h": 1, "w": 24, "x": 0, "y": 30}, "panels": []},
+        {
+          "id": 8,
+          "type": "table",
+          "title": "Cluster quorum",
+          "gridPos": {"h": 7, "w": 8, "x": 0, "y": 31},
+          "datasource": {"type": "prometheus", "uid": "victoriametrics"},
+          "targets": [
+            {"refId": "A", "expr": "pve_cluster_info{job=\"pve-exporter\",instance=\"pve-cluster\"}", "instant": true, "range": false, "format": "table", "datasource": {"type": "prometheus", "uid": "victoriametrics"}}
+          ],
+          "transformations": [
+            {"id": "organize", "options": {"excludeByName": {"Time": true}, "renameByName": {"nodes": "Nodes", "quorate": "Quorate"}}}
+          ],
+          "fieldConfig": {"defaults": {}, "overrides": [
+            {"matcher": {"id": "byName", "options": "Quorate"}, "properties": [{"id": "mappings", "value": [{"type": "value", "options": {"0": {"text": "NO QUORUM", "color": "red"}, "1": {"text": "QUORATE", "color": "green"}}}]}]}
+          ]},
+          "options": {"showHeader": true, "cellHeight": "sm"}
+        },
+        {
+          "id": 9,
+          "type": "table",
+          "title": "Cluster nodes online",
+          "gridPos": {"h": 7, "w": 8, "x": 8, "y": 31},
+          "datasource": {"type": "prometheus", "uid": "victoriametrics"},
+          "targets": [
+            {"refId": "A", "expr": "pve_up{job=\"pve-exporter\",id=~\"node/.*\"}", "instant": true, "range": false, "format": "table", "datasource": {"type": "prometheus", "uid": "victoriametrics"}}
+          ],
+          "transformations": [
+            {"id": "organize", "options": {"excludeByName": {"Time": true}, "renameByName": {"id": "Node", "Value #A": "Online"}}}
+          ],
+          "fieldConfig": {"defaults": {}, "overrides": []},
+          "options": {"showHeader": true, "cellHeight": "sm"}
+        },
+        {
+          "id": 10,
+          "type": "table",
+          "title": "ZFS pools",
+          "gridPos": {"h": 7, "w": 8, "x": 16, "y": 31},
+          "datasource": {"type": "prometheus", "uid": "victoriametrics"},
+          "targets": [
+            {"refId": "A", "expr": "node_zfs_zpool_state{job=\"pve-node\"} == 1", "instant": true, "range": false, "format": "table", "datasource": {"type": "prometheus", "uid": "victoriametrics"}}
+          ],
+          "transformations": [
+            {"id": "organize", "options": {"excludeByName": {"Time": true}, "renameByName": {"instance": "Host", "zpool": "Pool", "state": "State", "Value #A": "Active"}}}
+          ],
+          "fieldConfig": {"defaults": {}, "overrides": []},
+          "options": {"showHeader": true, "cellHeight": "sm"}
+        },
+        {
+          "id": 11,
+          "type": "table",
+          "title": "Storage status and usage",
+          "gridPos": {"h": 9, "w": 24, "x": 0, "y": 38},
+          "datasource": {"type": "prometheus", "uid": "victoriametrics"},
+          "targets": [
+            {"refId": "A", "expr": "pve_up{job=\"pve-exporter\",id=~\"storage/.*\"}", "instant": true, "range": false, "format": "table", "datasource": {"type": "prometheus", "uid": "victoriametrics"}},
+            {"refId": "B", "expr": "100 * pve_disk_usage_bytes{job=\"pve-exporter\",id=~\"storage/.*\"} / pve_disk_size_bytes{job=\"pve-exporter\",id=~\"storage/.*\"}", "instant": true, "range": false, "format": "table", "datasource": {"type": "prometheus", "uid": "victoriametrics"}}
+          ],
+          "transformations": [
+            {"id": "joinByField", "options": {"byField": "id", "mode": "outer"}},
+            {"id": "organize", "options": {"excludeByName": {"Time": true}, "renameByName": {"id": "Storage", "Value #A": "Available", "Value #B": "Used %"}}}
+          ],
+          "fieldConfig": {"defaults": {}, "overrides": [
+            {"matcher": {"id": "byName", "options": "Used %"}, "properties": [{"id": "unit", "value": "percent"}]},
+            {"matcher": {"id": "byName", "options": "Available"}, "properties": [{"id": "mappings", "value": [{"type": "value", "options": {"0": {"text": "INACTIVE", "color": "red"}, "1": {"text": "AVAILABLE", "color": "green"}}}]}]}
+          ]},
+          "options": {"showHeader": true, "cellHeight": "sm"}
+        },
+        {"id": 12, "type": "row", "title": "Hardware and wear", "collapsed": false, "gridPos": {"h": 1, "w": 24, "x": 0, "y": 47}, "panels": []},
+        {
+          "id": 13,
+          "type": "table",
+          "title": "SMART disk health",
+          "gridPos": {"h": 8, "w": 12, "x": 0, "y": 48},
+          "datasource": {"type": "prometheus", "uid": "victoriametrics"},
+          "targets": [
+            {"refId": "A", "expr": "smartmon_device_smart_healthy{job=\"pve-node\"}", "instant": true, "range": false, "format": "table", "datasource": {"type": "prometheus", "uid": "victoriametrics"}}
+          ],
+          "transformations": [
+            {"id": "organize", "options": {"excludeByName": {"Time": true}, "renameByName": {"instance": "Host", "disk": "Disk", "type": "Type", "Value #A": "Healthy"}}}
+          ],
+          "fieldConfig": {"defaults": {}, "overrides": [
+            {"matcher": {"id": "byName", "options": "Healthy"}, "properties": [{"id": "mappings", "value": [{"type": "value", "options": {"0": {"text": "FAILED", "color": "red"}, "1": {"text": "OK", "color": "green"}}}]}]}
+          ]},
+          "options": {"showHeader": true, "cellHeight": "sm"}
+        },
+        {
+          "id": 14,
+          "type": "table",
+          "title": "NVMe wear",
+          "gridPos": {"h": 8, "w": 12, "x": 12, "y": 48},
+          "datasource": {"type": "prometheus", "uid": "victoriametrics"},
+          "targets": [
+            {"refId": "A", "expr": "100 * nvme_percentage_used_ratio{job=\"pve-node\"}", "instant": true, "range": false, "format": "table", "datasource": {"type": "prometheus", "uid": "victoriametrics"}}
+          ],
+          "transformations": [
+            {"id": "organize", "options": {"excludeByName": {"Time": true}, "renameByName": {"instance": "Host", "device": "Device", "Value #A": "Wear %"}}}
+          ],
+          "fieldConfig": {"defaults": {}, "overrides": [
+            {"matcher": {"id": "byName", "options": "Wear %"}, "properties": [{"id": "unit", "value": "percent"}]}
+          ]},
+          "options": {"showHeader": true, "cellHeight": "sm"}
+        }
+      ],
+      "refresh": "30s",
+      "schemaVersion": 39,
+      "tags": ["pve", "proxmox"],
+      "templating": {"list": []},
+      "time": {"from": "now-6h", "to": "now"},
+      "timepicker": {},
+      "timezone": "browser",
+      "title": "Proxmox",
+      "uid": "homelab-proxmox",
+      "version": 1,
+      "weekStart": ""
+    }
+---
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaDashboard
+metadata:
+  name: proxmox
+  namespace: observability
+spec:
+  instanceSelector:
+    matchLabels:
+      grafanaInstance: main
+  folder: Talos
+  resyncPeriod: 59m
+  configMapRef:
+    name: proxmox
+    key: proxmox.json
