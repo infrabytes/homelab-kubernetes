@@ -417,9 +417,10 @@ App changes: edit `platform/` or `apps/`, push to `main`. ArgoCD deploys. PRs
 touching `platform/` or `apps/` get a diff comment
 (see [PR preview](#pr-preview)). The migrated windrunner applications live in
 the private `bbayrakt/homelab-apps` repository (`apps/<namespace>.yaml`); ArgoCD
-watches it through the `windrunner-apps` ApplicationSet and syncs each path to
-the matching namespace, with the repository's own CI validating YAML and
-manifests before merge.
+watches its CI-validated `deploy` branch through the `windrunner-apps`
+ApplicationSet and syncs each path to the matching namespace, with the
+repository's own CI (`validate`) advancing `deploy` only after YAML and
+manifests pass on `main`.
 
 Version bumps (Renovate PRs on the `env.hcl` pins) apply the same way:
 `terragrunt apply --all` upgrades Talos nodes in place (drain → reboot,
