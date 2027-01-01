@@ -347,7 +347,7 @@
             summary_line: >-
               run=windrunner-node-updates result=failed
               hosts_rolled={{ hosts_rolled | default(1) }}
-              restarts={{ restarts | default(0) }}
+              restarts={{ 1 if (hostvars['nas'].restart_required | default(false) | bool) else 0 }}
               check_mode={{ ansible_check_mode }}
 
         - name: Push the failed run summary to Loki

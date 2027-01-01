@@ -58,7 +58,7 @@
   when:
     - not ansible_check_mode
     - item.status.phase not in ['Succeeded', 'Failed']
-    - "'DaemonSet' not in (item.metadata.owner_references | default([]) | map(attribute='kind') | list)"
+    - "'DaemonSet' not in (item.metadata.ownerReferences | default([]) | map(attribute='kind') | list)"
 
 - name: Abort if non-DaemonSet pods remain on windrunner
   ansible.builtin.assert:
