@@ -32,7 +32,7 @@ if [ ! -f "$KEYS" ]; then
   chmod 600 "$KEYS"
 fi
 
-for ip in 192.168.0.11 192.168.0.12 192.168.0.13 192.168.0.14; do
+for ip in 192.168.0.11 192.168.0.12 192.168.0.13 192.168.0.14 192.168.0.21 192.168.0.22; do
   ssh-keyscan -H "$ip" >> ~/.ssh/known_hosts 2>/dev/null || true
 done
 sort -u ~/.ssh/known_hosts -o ~/.ssh/known_hosts
@@ -42,10 +42,22 @@ if [ -n "$CURRENT" ] && ! echo "$CURRENT" | grep -q 'git@github.com:infrabytes/h
   git -C "$REPO" remote set-url origin git@github.com:infrabytes/homelab-kubernetes.git
 fi
 
+sudo install -d -o deschain -g deschain -m 0700 /var/lib/windrunner-node-updates
+
 sudo install -m 644 "$REPO/ansible/systemd/proxmox-node-updates.service" /etc/systemd/system/
 sudo install -m 644 "$REPO/ansible/systemd/proxmox-node-updates.timer" /etc/systemd/system/
+sudo install -m 644 "$REPO/ansible/systemd/windrunner-node-updates.service" /etc/systemd/system/
+sudo install -m 644 "$REPO/ansible/systemd/windrunner-node-updates.timer" /etc/systemd/system/
+sudo install -m 644 "$REPO/ansible/systemd/windrunner-node-updates-postboot.service" /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now proxmox-node-updates.timer
+sudo systemctl enable --now windrunner-node-updates.timer
+sudo systemctl enable windrunner-node-updates-postboot.service
 
-systemctl list-timers proxmox-node-updates.timer --no-pager | head -3
-systemd-analyze verify /etc/systemd/system/proxmox-node-updates.service /etc/systemd/system/proxmox-node-updates.timer && echo VERIFY-OK
+systemctl list-timers proxmox-node-updates.timer windrunner-node-updates.timer --no-pager | head -4
+systemd-analyze verify \
+  /etc/systemd/system/proxmox-node-updates.service \
+  /etc/systemd/system/proxmox-node-updates.timer \
+  /etc/systemd/system/windrunner-node-updates.service \
+  /etc/systemd/system/windrunner-node-updates.timer \
+  /etc/systemd/system/windrunner-node-updates-postboot.service && echo VERIFY-OK

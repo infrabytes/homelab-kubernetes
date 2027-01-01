@@ -105,6 +105,74 @@ An abort during the maintenance window — a blocked drain, a node that stays
 If `proxmox01` fails to return, the whole cluster is down until it does:
 console into the VM from the PVE UI, then continue as above.
 
+## Windrunner + NAS maintenance
+
+`windrunner-node-updates.yml` patches the windrunner k3s host and the NAS LXC
+(`192.168.0.22` over root SSH) in that order: apt update + full-upgrade +
+autoremove --purge, restarting the NAS via `pct` on `192.168.0.21` only when
+required (`/var/run/reboot-required` or a reboot-relevant package: libc6,
+systemd, NFS or Samba), then patching windrunner and either health-checking
+it or quiescing k3s and rebooting. Before windrunner stops k3s, it cordons and
+drains the node (each pod's grace period applies), verifies no non-DaemonSet
+pods remain, stops k3s cleanly and waits for its container shims to exit.
+The post-boot half is `windrunner-node-updates-postboot.yml`, run by the
+boot-time `windrunner-node-updates-postboot.service`:
+it reads `/var/lib/windrunner-node-updates/pending-reboot.json`, waits for
+the node Ready, uncordons it, gates on Atlantis `/healthz`, SeaweedFS S3 and
+master and a ready Envoy Gateway service, lifts the silences, pushes the
+completed result lines and removes the pending state. k3s itself stays owned
+by `windrunner-k3s.yml` and is not upgraded here.
+
+Runs that will restart either host create `grafana_folder=Talos` Alertmanager
+silences on both Grafana Cloud and the in-cluster Grafana before the first
+stop, and lift them after the final health gate or immediately on failure;
+non-restart runs create no silence. Per-host and summary k=v lines go to
+Grafana Cloud Loki under `job="windrunner-node-updates"`. The failed-run +
+8-day dead-man alert rules and the "Windrunner Host Maintenance" dashboard
+live in `infra/grafana-cloud-config/`.
+
+The Saturday 04:00 Europe/Vienna `windrunner-node-updates.timer`
+(`Persistent=false`, missed windows skipped) starts
+`windrunner-node-updates.service`; `run-windrunner-maintenance.sh` takes the
+`flock -n` lock on `/var/lib/windrunner-node-updates/lock` and wraps
+`sops exec-env`. The legacy `~/homelab/ansible/patching.yml` and its plaintext
+token file are left untouched.
+
+### Commands
+
+Dry run (changes nothing):
+
+```sh
+cd ansible
+./run-windrunner-maintenance.sh pre --check --diff
+./run-windrunner-maintenance.sh post --check --diff
+```
+
+Single-host canary (needs explicit go-ahead — it performs a real patch; use
+`--limit nas` or `--limit windrunner` to restrict which host is touched):
+
+```sh
+./run-windrunner-maintenance.sh pre --limit nas
+./run-windrunner-maintenance.sh pre --limit windrunner
+```
+
+`windrunner-setup.sh` (run as `deschain`) installs and enables the timer and
+post-boot unit, creates `/var/lib/windrunner-node-updates`, adds
+`192.168.0.21`/`192.168.0.22` to known_hosts and verifies all units with
+`systemd-analyze verify` before printing `VERIFY-OK`.
+
+### Recovery: windrunner does not return
+
+If windrunner fails to boot, the 5h silences expire and the 8-day dead-man
+alert fires. Console into VM `1001` on Proxmox `192.168.0.21`, check k3s and
+`/var/lib/windrunner-node-updates/pending-reboot.json`, then finish the
+post-boot playbook by hand once the node is back. If a failure left the node
+cordoned and k3s stopped without a scheduled reboot, the pre-phase rescue
+restarts k3s and uncordons it; otherwise uncordon with
+`kubectl --kubeconfig ~/.kube/windrunner.yaml uncordon windrunner` and remove
+the pending state file before the next run. Check
+`journalctl -u windrunner-node-updates-postboot -b` for the resume log.
+
 ## node_exporter on the PVE hosts
 
 `proxmox-node-exporter.yml` targets all five PVE hosts: the clustered
@@ -153,6 +221,10 @@ age key, known_hosts entries, and the system units:
   wraps `sops exec-env ... ansible-playbook`.
 - `proxmox-node-updates.timer`: `OnCalendar=Sun *-*-* 04:00:00`
   (Europe/Vienna), `Persistent=true` (catch-up at the next boot).
+- `windrunner-node-updates.service` / `.timer`: the Saturday 04:00
+  (Europe/Vienna) pre-reboot phase, `Persistent=false`; the timer and the
+  enabled boot-time `windrunner-node-updates-postboot.service` run the same
+  wrapper (`pre` / `post`).
 
 The venv is tied to the system python, so setup rebuilds it whenever the
 `ansible-core` version inside it differs from `ANSIBLE_CORE_VERSION`. That

@@ -1,0 +1,148 @@
+---
+- name: Report the health gates in check mode
+  ansible.builtin.debug:
+    msg: >-
+      CHECK MODE: would wait for the windrunner node Ready, uncordon it, and
+      gate on Atlantis /healthz, SeaweedFS S3 and master, and a ready Envoy
+      Gateway LoadBalancer service.
+  when: ansible_check_mode
+
+- name: Wait for the windrunner node to be Ready
+  kubernetes.core.k8s_info:
+    kubeconfig: "{{ windrunner_kubeconfig }}"
+    api_version: v1
+    kind: Node
+    name: windrunner
+  register: windrunner_node_ready
+  delegate_to: localhost
+  become: false
+  retries: "{{ (health_gate_timeout // 15) | int }}"
+  delay: 15
+  until: >-
+    (windrunner_node_ready.resources | default([])) | length > 0
+    and (windrunner_node_ready.resources[0].status.conditions
+         | selectattr('type', 'equalto', 'Ready')
+         | selectattr('status', 'equalto', 'True') | list | length > 0)
+  when: not ansible_check_mode
+
+- name: Uncordon the windrunner node
+  kubernetes.core.k8s_drain:
+    kubeconfig: "{{ windrunner_kubeconfig }}"
+    name: windrunner
+    state: uncordon
+  delegate_to: localhost
+  become: false
+  when: not ansible_check_mode
+
+- name: Resolve the Atlantis and SeaweedFS services
+  kubernetes.core.k8s_info:
+    kubeconfig: "{{ windrunner_kubeconfig }}"
+    api_version: v1
+    kind: Service
+    namespace: "{{ item.namespace }}"
+    name: "{{ item.name }}"
+  register: health_services
+  delegate_to: localhost
+  become: false
+  check_mode: false
+  loop:
+    - {name: atlantis, namespace: atlantis}
+    - {name: seaweedfs-all-in-one, namespace: seaweedfs}
+  loop_control:
+    label: "{{ item.namespace }}/{{ item.name }}"
+  when: not ansible_check_mode
+
+- name: Abort if a core service is missing or has no ClusterIP
+  vars:
+    atlantis_services: "{{ health_services.results[0].resources | default([]) }}"
+    seaweedfs_services: "{{ health_services.results[1].resources | default([]) }}"
+  ansible.builtin.assert:
+    that:
+      - atlantis_services | length == 1
+      - seaweedfs_services | length == 1
+      - atlantis_services[0].spec.clusterIP is defined
+      - seaweedfs_services[0].spec.clusterIP is defined
+    fail_msg: "Atlantis or SeaweedFS service is missing — cannot run the health gate."
+  when: not ansible_check_mode
+
+- name: Collect the core service ClusterIPs
+  ansible.builtin.set_fact:
+    atlantis_ip: "{{ health_services.results[0].resources[0].spec.clusterIP }}"
+    seaweedfs_ip: "{{ health_services.results[1].resources[0].spec.clusterIP }}"
+  when: not ansible_check_mode
+
+- name: Wait for Atlantis to answer /healthz
+  ansible.builtin.uri:
+    url: "http://{{ atlantis_ip }}:80/healthz"
+    status_code: 200
+  register: atlantis_health
+  delegate_to: localhost
+  become: false
+  retries: "{{ (health_gate_timeout // 10) | int }}"
+  delay: 10
+  until: (atlantis_health.status | default(0)) == 200
+  when: not ansible_check_mode
+
+- name: Wait for the SeaweedFS S3 endpoint
+  ansible.builtin.uri:
+    url: "http://{{ seaweedfs_ip }}:8333/"
+    status_code: [200, 403]
+  register: seaweedfs_s3
+  delegate_to: localhost
+  become: false
+  retries: "{{ (health_gate_timeout // 10) | int }}"
+  delay: 10
+  until: (seaweedfs_s3.status | default(0)) in [200, 403]
+  when: not ansible_check_mode
+
+- name: Wait for the SeaweedFS master endpoint
+  ansible.builtin.uri:
+    url: "http://{{ seaweedfs_ip }}:9333/cluster/status"
+    status_code: 200
+  register: seaweedfs_master
+  delegate_to: localhost
+  become: false
+  retries: "{{ (health_gate_timeout // 10) | int }}"
+  delay: 10
+  until: (seaweedfs_master.status | default(0)) == 200
+  when: not ansible_check_mode
+
+- name: Wait for the Envoy Gateway public service
+  kubernetes.core.k8s_info:
+    kubeconfig: "{{ windrunner_kubeconfig }}"
+    api_version: v1
+    kind: Service
+    namespace: envoy-gateway-system
+    label_selectors:
+      - gateway.networking.k8s.io/gateway-name=public
+  register: envoy_service
+  delegate_to: localhost
+  become: false
+  retries: "{{ (health_gate_timeout // 15) | int }}"
+  delay: 15
+  until: >-
+    (envoy_service.resources | default([])) | length > 0
+    and (envoy_service.resources[0].status.loadBalancer.ingress | default([])) | length > 0
+  when: not ansible_check_mode
+
+- name: Wait for the Envoy Gateway proxy pods
+  kubernetes.core.k8s_info:
+    kubeconfig: "{{ windrunner_kubeconfig }}"
+    api_version: v1
+    kind: Pod
+    namespace: envoy-gateway-system
+    label_selectors:
+      - gateway.networking.k8s.io/gateway-name=public
+  register: envoy_pods
+  delegate_to: localhost
+  become: false
+  retries: "{{ (health_gate_timeout // 15) | int }}"
+  delay: 15
+  until: >-
+    (envoy_pods.resources | default([])) | length > 0
+    and (envoy_pods.resources | selectattr('status.conditions', 'defined')
+         | map(attribute='status.conditions') | flatten
+         | selectattr('type', 'equalto', 'Ready')
+         | selectattr('status', 'equalto', 'True') | list | length)
+        == (envoy_pods.resources | length)
+  when: not ansible_check_mode

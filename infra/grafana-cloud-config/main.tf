@@ -2,11 +2,12 @@
 #
 # After the cutover the cluster's metrics and logs live in the local stack
 # (platform/observability); this unit keeps only what must survive the cluster
-# dying with them: the PVE-maintenance rules (fed by the Ansible playbook) and
-# the cluster-heartbeat rule (fed by platform/observability/heartbeat-cronjob.yaml
-# pushing into Cloud Loki). Both notify through the hand-configured `GrafanaBot`
-# Discord contact point and the notification policy rooted at it — they are not
-# managed here; see README ("Adopting existing resources") to import them.
+# dying with them: the PVE- and windrunner-maintenance rules (fed by the
+# Ansible playbooks) and the cluster-heartbeat rule (fed by
+# platform/observability/heartbeat-cronjob.yaml pushing into Cloud Loki). Both
+# notify through the hand-configured `GrafanaBot` Discord contact point and the
+# notification policy rooted at it — they are not managed here; see README
+# ("Adopting existing resources") to import them.
 #
 # This unit is order-independent: the provider talks to the Grafana Cloud API,
 # not the cluster. Adopt hand-configured UI state (org preferences) via the
@@ -37,6 +38,16 @@ resource "grafana_dashboard" "proxmox_maintenance" {
   folder = grafana_folder.talos.id
   config_json = replace(
     file("${path.module}/dashboards/proxmox-maintenance.json"),
+    "$${DS_LOKI}",
+    data.grafana_data_source.loki.uid,
+  )
+}
+
+# Reboot-aware windrunner + NAS maintenance results pushed by ansible/windrunner-node-updates.yml.
+resource "grafana_dashboard" "windrunner_maintenance" {
+  folder = grafana_folder.talos.id
+  config_json = replace(
+    file("${path.module}/dashboards/windrunner-maintenance.json"),
     "$${DS_LOKI}",
     data.grafana_data_source.loki.uid,
   )

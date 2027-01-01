@@ -1,0 +1,16 @@
+[Unit]
+Description=Resume windrunner maintenance after a reboot
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/var/lib/windrunner-node-updates/pending-reboot.json
+
+[Service]
+Type=oneshot
+User=deschain
+ExecStartPre=-/usr/bin/git -C /home/deschain/homelab/homelab-kubernetes pull --ff-only
+ExecStartPre=-/home/deschain/homelab/homelab-kubernetes/ansible/windrunner-setup.sh
+ExecStart=/home/deschain/homelab/homelab-kubernetes/ansible/run-windrunner-maintenance.sh post
+TimeoutStartSec=2h
+
+[Install]
+WantedBy=multi-user.target

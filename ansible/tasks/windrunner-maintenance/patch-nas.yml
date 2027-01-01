@@ -1,0 +1,69 @@
+---
+- name: Snapshot reboot-relevant package versions before the upgrade
+  ansible.builtin.command: >-
+    dpkg-query -W -f='${Package} ${Version}\n'
+    libc6 systemd nfs-kernel-server nfs-common samba
+  register: relevant_before
+  changed_when: false
+  check_mode: false
+
+- name: Refresh apt indexes
+  ansible.builtin.apt:
+    update_cache: true
+
+- name: Apply upgrades
+  ansible.builtin.apt:
+    upgrade: full
+    autoremove: true
+    purge: true
+  register: upgrade_result
+
+- name: Record whether upgrades were applied
+  ansible.builtin.set_fact:
+    upgrades_applied: "{{ upgrade_result is changed }}"
+
+- name: Verify no pending upgrades remain
+  ansible.builtin.command: apt-get -sqq dist-upgrade
+  register: simulated_upgrade
+  changed_when: false
+  check_mode: false
+
+- name: Abort if the NAS still has pending upgrades
+  ansible.builtin.assert:
+    that:
+      - ansible_check_mode or ('Inst ' not in simulated_upgrade.stdout)
+    fail_msg: "{{ inventory_hostname }} still reports pending upgrades after the run."
+
+- name: Snapshot reboot-relevant package versions after the upgrade
+  ansible.builtin.command: >-
+    dpkg-query -W -f='${Package} ${Version}\n'
+    libc6 systemd nfs-kernel-server nfs-common samba
+  register: relevant_after
+  changed_when: false
+  check_mode: false
+
+- name: Read the reboot-required marker
+  ansible.builtin.stat:
+    path: /var/run/reboot-required
+    get_checksum: false
+    get_mime: false
+  register: reboot_required_stat
+  check_mode: false
+
+- name: Determine whether the NAS needs a restart
+  ansible.builtin.set_fact:
+    relevant_changed: >-
+      {{ relevant_after.stdout_lines | difference(relevant_before.stdout_lines) | length > 0 }}
+    marker_exists: "{{ reboot_required_stat.stat.exists }}"
+    restart_required: >-
+      {{ reboot_required_stat.stat.exists
+         or (relevant_after.stdout_lines | difference(relevant_before.stdout_lines) | length > 0) }}
+    restart_reason: >-
+      {{ '/var/run/reboot-required exists' if reboot_required_stat.stat.exists
+         else ('reboot-relevant packages were upgraded'
+         if (relevant_after.stdout_lines | difference(relevant_before.stdout_lines) | length > 0)
+         else 'none') }}
+
+- name: Show the NAS restart decision
+  ansible.builtin.debug:
+    msg: "restart={{ restart_required }} reason={{ restart_reason }}"

@@ -1,0 +1,108 @@
+---
+- name: Report what check mode would quiesce
+  ansible.builtin.debug:
+    msg: >-
+      CHECK MODE: windrunner would be cordoned, drained, k3s stopped and the
+      node rebooted after the pending state is written.
+  when: ansible_check_mode
+
+- name: Cordon the windrunner node
+  kubernetes.core.k8s_drain:
+    kubeconfig: "{{ windrunner_kubeconfig }}"
+    name: windrunner
+    state: cordon
+  delegate_to: localhost
+  become: false
+  when: not ansible_check_mode
+
+- name: Drain workloads from the windrunner node
+  kubernetes.core.k8s_drain:
+    kubeconfig: "{{ windrunner_kubeconfig }}"
+    name: windrunner
+    state: drain
+    delete_options:
+      force: true
+      ignore_daemonsets: true
+      delete_emptydir_data: true
+      wait_timeout: "{{ drain_timeout | int }}"
+  register: drain_result
+  failed_when: false
+  delegate_to: localhost
+  become: false
+  when: not ansible_check_mode
+
+- name: Reset the remaining-pods list
+  ansible.builtin.set_fact:
+    remaining_pod_names: []
+  when: not ansible_check_mode
+
+- name: Collect pods still assigned to windrunner
+  kubernetes.core.k8s_info:
+    kubeconfig: "{{ windrunner_kubeconfig }}"
+    api_version: v1
+    kind: Pod
+    field_selectors:
+      - spec.nodeName=windrunner
+  register: remaining_pods
+  delegate_to: localhost
+  become: false
+  check_mode: false
+  when: not ansible_check_mode
+
+- name: List the non-DaemonSet pods that remain on windrunner
+  ansible.builtin.set_fact:
+    remaining_pod_names: "{{ remaining_pod_names | default([]) + [item.metadata.namespace ~ '/' ~ item.metadata.name] }}"
+  loop: "{{ remaining_pods.resources | default([]) }}"
+  loop_control:
+    label: "{{ item.metadata.name }}"
+  when:
+    - not ansible_check_mode
+    - item.status.phase not in ['Succeeded', 'Failed']
+    - "'DaemonSet' not in (item.metadata.ownerReferences | default([]) | map(attribute='kind') | list)"
+
+- name: Abort if non-DaemonSet pods remain on windrunner
+  ansible.builtin.assert:
+    that:
+      - remaining_pod_names | default([]) | length == 0
+    fail_msg: >-
+      Pods did not terminate within {{ drain_timeout }}s:
+      {{ remaining_pod_names | default([]) | join(', ') }}
+      (drain: {{ drain_result.msg | default('ok') }})
+  when: not ansible_check_mode
+
+- name: Stop k3s cleanly
+  ansible.builtin.systemd:
+    name: k3s
+    state: stopped
+  when: not ansible_check_mode
+
+- name: Remember that k3s is stopped
+  ansible.builtin.set_fact:
+    k3s_stopped: true
+  when: not ansible_check_mode
+
+- name: Read the k3s service state
+  ansible.builtin.command: systemctl is-active k3s
+  register: k3s_state
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: not ansible_check_mode
+
+- name: Abort if k3s is still active
+  ansible.builtin.assert:
+    that:
+      - k3s_state.stdout | trim == 'inactive'
+    fail_msg: "k3s is still {{ k3s_state.stdout | trim }} after stopping it."
+  when: not ansible_check_mode
+
+- name: Wait for k3s container shims to exit
+  ansible.builtin.command: pgrep -f 'containerd-shim-runc-v2.*rancher/k3s'
+  register: k3s_shims
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  retries: 36
+  delay: 5
+  until: (k3s_shims.stdout | default('') | trim) | length == 0
+  when: not ansible_check_mode

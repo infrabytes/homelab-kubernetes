@@ -1,0 +1,366 @@
+---
+- name: Patch the NAS LXC and prepare windrunner maintenance (pre-reboot phase)
+  hosts: nas
+  any_errors_fatal: true
+  gather_facts: true
+  vars:
+    windrunner_kubeconfig: /home/deschain/.kube/windrunner.yaml
+    state_dir: /var/lib/windrunner-node-updates
+    pending_file: "{{ state_dir }}/pending-reboot.json"
+    drain_timeout: 300
+    health_gate_timeout: 600
+  tasks:
+    - name: Report what the check-mode run would do on the NAS
+      ansible.builtin.debug:
+        msg: >-
+          CHECK MODE: would patch the NAS LXC, restart it via pct only if
+          required, then patch windrunner, quiesce k3s and schedule a reboot
+          only if required.
+      when: ansible_check_mode
+
+    - name: Determine whether windrunner is part of this run
+      ansible.builtin.set_fact:
+        windrunner_in_scope: "{{ 'windrunner' in query('inventory_hostnames', ansible_limit | default('all')) }}"
+
+    - name: Run the NAS maintenance phase
+      block:
+        - name: Preflight gates
+          ansible.builtin.include_tasks: tasks/windrunner-maintenance/preflight.yml
+
+        - name: Patch the NAS LXC
+          ansible.builtin.include_tasks: tasks/windrunner-maintenance/patch-nas.yml
+
+        - name: Create the Alertmanager silences before restarting the NAS
+          ansible.builtin.include_tasks: tasks/windrunner-maintenance/silences.yml
+          vars:
+            silence_action: create
+          when: restart_required | bool
+
+        - name: Restart the NAS cleanly and wait for it to return
+          ansible.builtin.include_tasks: tasks/windrunner-maintenance/restart-nas.yml
+          when: restart_required | bool
+
+        - name: Lift the silences when windrunner is not part of this run
+          ansible.builtin.include_tasks: tasks/windrunner-maintenance/silences.yml
+          vars:
+            silence_action: lift
+            silence_ids: "{{ created_silence_ids | default({}) }}"
+          when:
+            - restart_required | bool
+            - not (windrunner_in_scope | bool)
+
+        - name: Collect the NAS host result line
+          ansible.builtin.set_fact:
+            nas_line: >-
+              host=nas result=success upgrades_applied={{ upgrades_applied }}
+              restart={{ restart_required }} restart_reason={{ restart_reason }}
+              phase=complete
+
+        - name: Push the NAS result line to Loki
+          ansible.builtin.include_tasks: tasks/windrunner-maintenance/report.yml
+          vars:
+            report_host: nas
+            report_line: "{{ nas_line }}"
+
+        - name: Collect the run summary line when windrunner is out of scope
+          ansible.builtin.set_fact:
+            summary_line: >-
+              run=windrunner-node-updates result=success
+              hosts_rolled={{ 2 if (windrunner_in_scope | bool) else 1 }}
+              restarts={{ 1 if (restart_required | bool) else 0 }}
+              check_mode={{ ansible_check_mode }}
+          when: not (windrunner_in_scope | bool)
+
+        - name: Push the run summary to Loki when windrunner is out of scope
+          ansible.builtin.include_tasks: tasks/windrunner-maintenance/report.yml
+          vars:
+            report_host: summary
+            report_line: "{{ summary_line }}"
+          when: not (windrunner_in_scope | bool)
+
+        - name: Mark the NAS phase complete
+          ansible.builtin.set_fact:
+            nas_phase_complete: true
+      rescue:
+        - name: Lift the Alertmanager silences created by this phase
+          ansible.builtin.include_tasks: tasks/windrunner-maintenance/silences.yml
+          vars:
+            silence_action: lift
+            silence_ids: "{{ created_silence_ids | default({}) }}"
+          when:
+            - not ansible_check_mode
+            - (created_silence_ids | default({})) | length > 0
+
+        - name: Collect the NAS failure line
+          vars:
+            failed_step: "{{ ansible_failed_task.name | default('unknown') | regex_replace('[^A-Za-z0-9 ._-]', '') }}"
+            failed_error: >-
+              {{ ansible_failed_result.msg | default('unknown')
+                 | regex_replace('[\r\n]+', ' ')
+                 | truncate(200, true, '')
+                 | regex_replace('[^A-Za-z0-9 ._:=-]', '') }}
+          ansible.builtin.set_fact:
+            nas_failure_line: "host=nas result=failed failed_step={{ failed_step }} error={{ failed_error }} phase=pre"
+
+        - name: Push the NAS failure line to Loki
+          ansible.builtin.include_tasks: tasks/windrunner-maintenance/report.yml
+          vars:
+            report_host: nas
+            report_line: "{{ nas_failure_line }}"
+            report_best_effort: true
+
+        - name: Collect the failed run summary line
+          ansible.builtin.set_fact:
+            summary_line: >-
+              run=windrunner-node-updates result=failed
+              hosts_rolled={{ 2 if (windrunner_in_scope | default(false) | bool) else 1 }}
+              restarts={{ 1 if (restart_required | default(false) | bool) else 0 }}
+              check_mode={{ ansible_check_mode }}
+
+        - name: Push the failed run summary to Loki
+          ansible.builtin.include_tasks: tasks/windrunner-maintenance/report.yml
+          vars:
+            report_host: summary
+            report_line: "{{ summary_line }}"
+            report_best_effort: true
+
+        - name: Abort before touching windrunner
+          ansible.builtin.fail:
+            msg: >-
+              NAS maintenance failed at '{{ ansible_failed_task.name | default('unknown') }}'
+              ({{ ansible_failed_result.msg | default('unknown error') }}).
+
+- name: Patch windrunner and quiesce for reboot (pre-reboot phase)
+  hosts: windrunner
+  connection: local
+  become: true
+  any_errors_fatal: true
+  gather_facts: true
+  vars:
+    windrunner_kubeconfig: /home/deschain/.kube/windrunner.yaml
+    state_dir: /var/lib/windrunner-node-updates
+    pending_file: "{{ state_dir }}/pending-reboot.json"
+    drain_timeout: 300
+    health_gate_timeout: 600
+  tasks:
+    - name: Report what the check-mode run would do on windrunner
+      ansible.builtin.debug:
+        msg: >-
+          CHECK MODE: would patch windrunner, then either health-check it or
+          quiesce k3s and schedule a reboot if required.
+      when: ansible_check_mode
+
+    - name: Determine whether the NAS is part of this run
+      ansible.builtin.set_fact:
+        nas_in_scope: "{{ 'nas' in query('inventory_hostnames', ansible_limit | default('all')) }}"
+
+    - name: Preflight gates
+      ansible.builtin.include_tasks: tasks/windrunner-maintenance/preflight.yml
+
+    - name: Assert the NAS phase completed
+      ansible.builtin.assert:
+        that:
+          - hostvars['nas'].nas_phase_complete | default(false) | bool
+        fail_msg: "The NAS phase did not complete — aborting before touching windrunner."
+      when: nas_in_scope | bool
+
+    - name: Collect the silence IDs created by the NAS phase
+      ansible.builtin.set_fact:
+        nas_silences: "{{ hostvars['nas'].created_silence_ids | default({}) }}"
+
+    - name: Patch windrunner packages
+      ansible.builtin.include_tasks: tasks/windrunner-maintenance/patch-windrunner.yml
+
+    - name: Determine the run host and restart counts
+      ansible.builtin.set_fact:
+        hosts_rolled: "{{ 2 if (nas_in_scope | bool) else 1 }}"
+        restarts: >-
+          {{ (1 if (hostvars['nas'].restart_required | default(false) | bool) else 0)
+             + (1 if (reboot_required | bool) else 0) }}
+
+    - name: Complete the windrunner phase
+      block:
+        - name: Health-check the cluster when no reboot is required
+          ansible.builtin.include_tasks: tasks/windrunner-maintenance/health-gate.yml
+          when: not (reboot_required | bool)
+
+        - name: Lift the NAS silences after the final health gate
+          ansible.builtin.include_tasks: tasks/windrunner-maintenance/silences.yml
+          vars:
+            silence_action: lift
+            silence_ids: "{{ nas_silences }}"
+          when:
+            - not (reboot_required | bool)
+            - not ansible_check_mode
+            - nas_silences | length > 0
+
+        - name: Collect the windrunner result line when no reboot is required
+          ansible.builtin.set_fact:
+            windrunner_line: >-
+              host=windrunner result=success upgrades_applied={{ upgrades_applied }}
+              restart={{ reboot_required }} restart_reason={{ reboot_reason }}
+              phase=complete
+          when: not (reboot_required | bool)
+
+        - name: Push the windrunner result line to Loki when no reboot is required
+          ansible.builtin.include_tasks: tasks/windrunner-maintenance/report.yml
+          vars:
+            report_host: windrunner
+            report_line: "{{ windrunner_line }}"
+          when: not (reboot_required | bool)
+
+        - name: Collect the run summary line when no reboot is required
+          ansible.builtin.set_fact:
+            summary_line: >-
+              run=windrunner-node-updates result=success
+              hosts_rolled={{ hosts_rolled }} restarts={{ restarts }}
+              check_mode={{ ansible_check_mode }}
+          when: not (reboot_required | bool)
+
+        - name: Push the run summary to Loki when no reboot is required
+          ansible.builtin.include_tasks: tasks/windrunner-maintenance/report.yml
+          vars:
+            report_host: summary
+            report_line: "{{ summary_line }}"
+          when: not (reboot_required | bool)
+
+        - name: Create the Alertmanager silences before stopping k3s
+          ansible.builtin.include_tasks: tasks/windrunner-maintenance/silences.yml
+          vars:
+            silence_action: create
+          when:
+            - reboot_required | bool
+            - nas_silences | length == 0
+
+        - name: Collect the silence IDs for the pending-reboot state
+          ansible.builtin.set_fact:
+            run_silence_ids: "{{ nas_silences if (nas_silences | length > 0) else (created_silence_ids | default({})) }}"
+          when:
+            - reboot_required | bool
+            - not ansible_check_mode
+
+        - name: Quiesce windrunner and stop k3s
+          ansible.builtin.include_tasks: tasks/windrunner-maintenance/quiesce-windrunner.yml
+          when: reboot_required | bool
+
+        - name: Write the pending-reboot state file
+          ansible.builtin.copy:
+            dest: "{{ pending_file }}"
+            content: "{{ pending_state | to_nice_json }}\n"
+            owner: deschain
+            group: deschain
+            mode: "0600"
+          vars:
+            pending_state:
+              schema: 1
+              started_at: "{{ ansible_date_time.iso8601 }}"
+              reboot_reason: "{{ reboot_reason }}"
+              hosts_rolled: "{{ hosts_rolled }}"
+              restarts: "{{ restarts }}"
+              nas:
+                result: "{{ hostvars['nas'].nas_phase_complete | default(false) | bool | ternary('success', 'skipped') }}"
+                upgrades_applied: "{{ hostvars['nas'].upgrades_applied | default(false) | bool }}"
+                restart: "{{ hostvars['nas'].restart_required | default(false) | bool }}"
+                restart_reason: "{{ hostvars['nas'].restart_reason | default('none') }}"
+                phase: complete
+              windrunner:
+                upgrades_applied: "{{ upgrades_applied | bool }}"
+                restart: true
+                restart_reason: "{{ reboot_reason }}"
+              silences: "{{ run_silence_ids | default({}) }}"
+          when:
+            - reboot_required | bool
+            - not ansible_check_mode
+
+        - name: Remember that the pending-reboot state was written
+          ansible.builtin.set_fact:
+            pending_written: true
+          when:
+            - reboot_required | bool
+            - not ansible_check_mode
+
+        - name: Schedule the windrunner reboot
+          ansible.builtin.command: shutdown -r +1
+          changed_when: true
+          when:
+            - reboot_required | bool
+            - not ansible_check_mode
+
+        - name: Remember that the reboot is scheduled
+          ansible.builtin.set_fact:
+            reboot_scheduled: true
+          when:
+            - reboot_required | bool
+            - not ansible_check_mode
+      rescue:
+        - name: Restore windrunner when no reboot was scheduled
+          when:
+            - not ansible_check_mode
+            - not (reboot_scheduled | default(false) | bool)
+          block:
+            - name: Restart k3s if it was stopped
+              ansible.builtin.systemd:
+                name: k3s
+                state: started
+              when: k3s_stopped | default(false) | bool
+              failed_when: false
+
+            - name: Uncordon the windrunner node
+              ansible.builtin.include_tasks: tasks/windrunner-maintenance/uncordon-windrunner.yml
+
+        - name: Lift the maintenance silences
+          ansible.builtin.include_tasks: tasks/windrunner-maintenance/silences.yml
+          vars:
+            silence_action: lift
+            silence_ids: >-
+              {{ nas_silences | default({})
+                 | combine(hostvars['nas'].created_silence_ids | default({}))
+                 | combine(created_silence_ids | default({})) }}
+          when: not ansible_check_mode
+
+        - name: Collect the windrunner failure line
+          vars:
+            failed_step: "{{ ansible_failed_task.name | default('unknown') | regex_replace('[^A-Za-z0-9 ._-]', '') }}"
+            failed_error: >-
+              {{ ansible_failed_result.msg | default('unknown')
+                 | regex_replace('[\r\n]+', ' ')
+                 | truncate(200, true, '')
+                 | regex_replace('[^A-Za-z0-9 ._:=-]', '') }}
+          ansible.builtin.set_fact:
+            windrunner_failure_line: "host=windrunner result=failed failed_step={{ failed_step }} error={{ failed_error }} phase=pre"
+
+        - name: Push the windrunner failure line to Loki
+          ansible.builtin.include_tasks: tasks/windrunner-maintenance/report.yml
+          vars:
+            report_host: windrunner
+            report_line: "{{ windrunner_failure_line }}"
+            report_best_effort: true
+
+        - name: Collect the failed run summary line
+          ansible.builtin.set_fact:
+            summary_line: >-
+              run=windrunner-node-updates result=failed
+              hosts_rolled={{ hosts_rolled | default(1) }}
+              restarts={{ 1 if (hostvars['nas'].restart_required | default(false) | bool) else 0 }}
+              check_mode={{ ansible_check_mode }}
+
+        - name: Push the failed run summary to Loki
+          ansible.builtin.include_tasks: tasks/windrunner-maintenance/report.yml
+          vars:
+            report_host: summary
+            report_line: "{{ summary_line }}"
+            report_best_effort: true
+
+        - name: Remove the pending-reboot state written by this run
+          ansible.builtin.file:
+            path: "{{ pending_file }}"
+            state: absent
+          when:
+            - pending_written | default(false) | bool
+            - not ansible_check_mode
+
+        - name: Abort the windrunner phase
+          ansible.builtin.fail:
+            msg: >-
+              Windrunner maintenance failed at '{{ ansible_failed_task.name | default('unknown') }}'
+              ({{ ansible_failed_result.msg | default('unknown error') }}).

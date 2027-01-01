@@ -2,7 +2,8 @@
   "all": {
     "vars": {
       "silence_duration_seconds": 18000,
-      "grafana_url": "https://grafana.icaninto.space"
+      "grafana_url": "https://grafana.icaninto.space",
+      "loki_url": "https://logs-prod-012.grafana.net/loki/api/v1/push"
     },
     "children": {
       "pve": {
@@ -128,6 +129,17 @@
             "ansible_host": "ssh.icaninto.space",
             "ansible_port": 21496,
             "ansible_user": "deschain"
+          }
+        }
+      },
+      "nas_lxc": {
+        "hosts": {
+          "nas": {
+            "ansible_host": "192.168.0.22",
+            "ansible_user": "root",
+            "nas_pve_host": "192.168.0.21",
+            "nas_pve_vmid": 100,
+            "nfs_export": "/nas"
           }
         }
       }
