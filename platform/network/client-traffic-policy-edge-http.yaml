@@ -1,0 +1,15 @@
+# One trusted hop (windrunner edge) keeps its X-Forwarded-Proto: https; otherwise Envoy overwrites it with http here and Authentik emits http:// URLs.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: ClientTrafficPolicy
+metadata:
+  name: edge-http
+  namespace: gateway
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: homelab
+      sectionName: edge-http
+  clientIPDetection:
+    xForwardedFor:
+      numTrustedHops: 1
