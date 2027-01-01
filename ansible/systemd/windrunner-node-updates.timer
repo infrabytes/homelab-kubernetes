@@ -1,0 +1,9 @@
+[Unit]
+Description=Weekly windrunner + NAS host maintenance (Saturday 04:00 Europe/Vienna)
+
+[Timer]
+OnCalendar=Sat *-*-* 04:00:00
+Persistent=false
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,90 @@
+---
+- name: Ensure update-notifier-common and needrestart are installed
+  ansible.builtin.apt:
+    name:
+      - update-notifier-common
+      - needrestart
+    state: present
+    update_cache: false
+
+- name: Snapshot reboot-relevant package versions before the upgrade
+  ansible.builtin.command: >-
+    dpkg-query -W -f='${Package} ${Version}\n'
+    'linux-image-*' libc6 systemd
+  register: relevant_before
+  changed_when: false
+  check_mode: false
+
+- name: Refresh apt indexes
+  ansible.builtin.apt:
+    update_cache: true
+
+- name: Apply upgrades
+  ansible.builtin.apt:
+    upgrade: full
+    autoremove: true
+    purge: true
+  register: upgrade_result
+
+- name: Record whether upgrades were applied
+  ansible.builtin.set_fact:
+    upgrades_applied: "{{ upgrade_result is changed }}"
+
+- name: Verify no pending upgrades remain
+  ansible.builtin.command: apt-get -sqq dist-upgrade
+  register: simulated_upgrade
+  changed_when: false
+  check_mode: false
+
+- name: Abort if windrunner still has pending upgrades
+  ansible.builtin.assert:
+    that:
+      - ansible_check_mode or ('Inst ' not in simulated_upgrade.stdout)
+    fail_msg: "{{ inventory_hostname }} still reports pending upgrades after the run."
+
+- name: Snapshot reboot-relevant package versions after the upgrade
+  ansible.builtin.command: >-
+    dpkg-query -W -f='${Package} ${Version}\n'
+    'linux-image-*' libc6 systemd
+  register: relevant_after
+  changed_when: false
+  check_mode: false
+
+- name: Read the reboot-required marker
+  ansible.builtin.stat:
+    path: /var/run/reboot-required
+    get_checksum: false
+    get_mime: false
+  register: reboot_required_stat
+  check_mode: false
+
+- name: Determine the newest installed kernel release
+  ansible.builtin.shell: |
+    set -o pipefail
+    dpkg-query -W -f='${Package}\n' 'linux-image-*-amd64' 2>/dev/null \
+      | sed 's/^linux-image-//' | sort -V | tail -1
+  register: newest_kernel_cmd
+  changed_when: false
+  check_mode: false
+
+- name: Determine whether windrunner needs a reboot
+  vars:
+    newest_kernel: "{{ newest_kernel_cmd.stdout | trim }}"
+    relevant_changed: >-
+      {{ relevant_after.stdout_lines | difference(relevant_before.stdout_lines) | length > 0 }}
+    marker_exists: "{{ reboot_required_stat.stat.exists }}"
+    kernel_differs: "{{ newest_kernel | length > 0 and newest_kernel != ansible_facts.kernel }}"
+  ansible.builtin.set_fact:
+    relevant_changed: "{{ relevant_changed }}"
+    marker_exists: "{{ marker_exists }}"
+    kernel_differs: "{{ kernel_differs }}"
+    reboot_required: "{{ kernel_differs or marker_exists or relevant_changed }}"
+    reboot_reason: >-
+      {{ 'newest installed kernel differs from the running one' if kernel_differs
+         else ('/var/run/reboot-required exists' if marker_exists
+         else ('reboot-relevant packages were upgraded' if relevant_changed
+         else 'none')) }}
+
+- name: Show the reboot decision
+  ansible.builtin.debug:
+    msg: "reboot={{ reboot_required }} reason={{ reboot_reason }}"

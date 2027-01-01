@@ -1,0 +1,149 @@
+---
+- name: Resume windrunner maintenance after the reboot
+  hosts: windrunner
+  connection: local
+  become: true
+  gather_facts: true
+  any_errors_fatal: true
+  vars:
+    windrunner_kubeconfig: /home/deschain/.kube/windrunner.yaml
+    state_dir: /var/lib/windrunner-node-updates
+    pending_file: "{{ state_dir }}/pending-reboot.json"
+    drain_timeout: 300
+    health_gate_timeout: 600
+  tasks:
+    - name: Check for a pending maintenance reboot
+      ansible.builtin.stat:
+        path: "{{ pending_file }}"
+        get_checksum: false
+        get_mime: false
+      register: pending_stat
+      check_mode: false
+
+    - name: Report that there is nothing to resume
+      ansible.builtin.debug:
+        msg: "No pending-reboot state at {{ pending_file }} — nothing to do."
+      when: not pending_stat.stat.exists
+
+    - name: Report what check mode would resume
+      ansible.builtin.debug:
+        msg: >-
+          CHECK MODE: would read {{ pending_file }}, wait for the windrunner
+          node Ready and core services, lift the Alertmanager silences, push
+          the completed result lines to Loki and remove the pending state.
+      when:
+        - pending_stat.stat.exists
+        - ansible_check_mode
+
+    - name: Resume the pending maintenance run
+      when:
+        - pending_stat.stat.exists
+        - not ansible_check_mode
+      block:
+        - name: Read the pending-reboot state
+          ansible.builtin.slurp:
+            src: "{{ pending_file }}"
+          register: pending_raw
+
+        - name: Parse the pending-reboot state
+          ansible.builtin.set_fact:
+            pending: "{{ pending_raw.content | b64decode | from_json }}"
+
+        - name: Preflight gates
+          ansible.builtin.include_tasks: tasks/windrunner-maintenance/preflight.yml
+          vars:
+            preflight_check_health: false
+
+        - name: Run the post-boot health gate
+          ansible.builtin.include_tasks: tasks/windrunner-maintenance/health-gate.yml
+
+        - name: Lift the Alertmanager silences
+          ansible.builtin.include_tasks: tasks/windrunner-maintenance/silences.yml
+          vars:
+            silence_action: lift
+            silence_ids: "{{ pending.silences | default({}) }}"
+
+        - name: Collect the completed windrunner result line
+          ansible.builtin.set_fact:
+            windrunner_line: >-
+              host=windrunner result=success
+              upgrades_applied={{ pending.windrunner.upgrades_applied | default(false) | bool }}
+              restart={{ pending.windrunner.restart | default(true) | bool }}
+              restart_reason={{ pending.windrunner.restart_reason | default('none') }}
+              phase=complete
+
+        - name: Push the windrunner result line to Loki
+          ansible.builtin.include_tasks: tasks/windrunner-maintenance/report.yml
+          vars:
+            report_host: windrunner
+            report_line: "{{ windrunner_line }}"
+
+        - name: Collect the completed run summary line
+          ansible.builtin.set_fact:
+            summary_line: >-
+              run=windrunner-node-updates result=success
+              hosts_rolled={{ pending.hosts_rolled | default(1) }}
+              restarts={{ pending.restarts | default(1) }}
+              check_mode=False
+
+        - name: Push the run summary to Loki
+          ansible.builtin.include_tasks: tasks/windrunner-maintenance/report.yml
+          vars:
+            report_host: summary
+            report_line: "{{ summary_line }}"
+
+        - name: Remove the pending-reboot state file
+          ansible.builtin.file:
+            path: "{{ pending_file }}"
+            state: absent
+      rescue:
+        - name: Lift the Alertmanager silences
+          ansible.builtin.include_tasks: tasks/windrunner-maintenance/silences.yml
+          vars:
+            silence_action: lift
+            silence_ids: "{{ (pending | default({})).silences | default({}) }}"
+
+        - name: Collect the post-boot failure line
+          vars:
+            failed_step: "{{ ansible_failed_task.name | default('unknown') | regex_replace('[^A-Za-z0-9 ._-]', '') }}"
+            failed_error: >-
+              {{ ansible_failed_result.msg | default('unknown')
+                 | regex_replace('[\r\n]+', ' ')
+                 | truncate(200, true, '')
+                 | regex_replace('[^A-Za-z0-9 ._:=-]', '') }}
+          ansible.builtin.set_fact:
+            windrunner_failure_line: "host=windrunner result=failed failed_step={{ failed_step }} error={{ failed_error }} phase=post"
+
+        - name: Push the post-boot failure line to Loki
+          ansible.builtin.include_tasks: tasks/windrunner-maintenance/report.yml
+          vars:
+            report_host: windrunner
+            report_line: "{{ windrunner_failure_line }}"
+            report_best_effort: true
+
+        - name: Collect the failed run summary line
+          ansible.builtin.set_fact:
+            summary_line: >-
+              run=windrunner-node-updates result=failed
+              hosts_rolled={{ (pending | default({})).hosts_rolled | default(1) }}
+              restarts={{ (pending | default({})).restarts | default(1) }}
+              check_mode=False
+
+        - name: Push the failed run summary to Loki
+          ansible.builtin.include_tasks: tasks/windrunner-maintenance/report.yml
+          vars:
+            report_host: summary
+            report_line: "{{ summary_line }}"
+            report_best_effort: true
+
+        - name: Remove the pending-reboot state so it cannot loop
+          ansible.builtin.file:
+            path: "{{ pending_file }}"
+            state: absent
+
+        - name: Abort the post-boot phase
+          ansible.builtin.fail:
+            msg: >-
+              Post-boot windrunner maintenance failed at
+              '{{ ansible_failed_task.name | default('unknown') }}'
+              ({{ ansible_failed_result.msg | default('unknown error') }}).

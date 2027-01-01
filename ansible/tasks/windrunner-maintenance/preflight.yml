@@ -1,0 +1,166 @@
+---
+- name: Assert the SOPS Grafana and Loki credentials are present in the environment
+  vars:
+    env_stack_url: "{{ lookup('ansible.builtin.env', 'grafana_cloud_stack_url') }}"
+    env_stack_token: "{{ lookup('ansible.builtin.env', 'grafana_cloud_stack_sa_token') }}"
+    env_grafana_password: "{{ lookup('ansible.builtin.env', 'grafana_admin_password') }}"
+    env_loki_username: "{{ lookup('ansible.builtin.env', 'grafana_cloud_loki_username') }}"
+    env_loki_token: "{{ lookup('ansible.builtin.env', 'grafana_cloud_loki_token') }}"
+  ansible.builtin.assert:
+    that:
+      - env_stack_url | length > 0
+      - env_stack_token | length > 0
+      - env_grafana_password | length > 0
+      - env_loki_username | length > 0
+      - env_loki_token | length > 0
+    fail_msg: >-
+      Missing grafana_cloud_stack_url / grafana_cloud_stack_sa_token /
+      grafana_admin_password / grafana_cloud_loki_username /
+      grafana_cloud_loki_token — wrap the run in
+      `sops exec-env infra/secrets.sops.yaml`.
+
+- name: Publish the Loki credentials as play variables
+  ansible.builtin.set_fact:
+    grafana_cloud_loki_username: "{{ lookup('ansible.builtin.env', 'grafana_cloud_loki_username') }}"
+    grafana_cloud_loki_token: "{{ lookup('ansible.builtin.env', 'grafana_cloud_loki_token') }}"
+  no_log: true
+
+- name: Check the windrunner maintenance gates
+  when: preflight_check_health | default(true) | bool
+  block:
+    - name: Query the windrunner node
+      kubernetes.core.k8s_info:
+        kubeconfig: "{{ windrunner_kubeconfig }}"
+        api_version: v1
+        kind: Node
+        name: windrunner
+      register: windrunner_node
+      delegate_to: localhost
+      become: false
+      check_mode: false
+
+    - name: Abort if the windrunner node is missing, NotReady or cordoned
+      vars:
+        node: "{{ windrunner_node.resources[0] | default({}) }}"
+      ansible.builtin.assert:
+        that:
+          - windrunner_node.resources | default([]) | length == 1
+          - node.status.conditions | default([]) | selectattr('type', 'equalto', 'Ready') | selectattr('status', 'equalto', 'True') | list | length > 0
+          - not (node.spec.unschedulable | default(false) | bool)
+        fail_msg: >-
+          Windrunner node is missing, NotReady or cordoned — aborting before
+          touching any host.
+
+    - name: Resolve the Atlantis and SeaweedFS services
+      kubernetes.core.k8s_info:
+        kubeconfig: "{{ windrunner_kubeconfig }}"
+        api_version: v1
+        kind: Service
+        namespace: "{{ item.namespace }}"
+        name: "{{ item.name }}"
+      register: core_services
+      delegate_to: localhost
+      become: false
+      check_mode: false
+      loop:
+        - { name: atlantis, namespace: atlantis }
+        - { name: seaweedfs-all-in-one, namespace: seaweedfs }
+      loop_control:
+        label: "{{ item.namespace }}/{{ item.name }}"
+
+    - name: Abort if a core service is missing or has no ClusterIP
+      vars:
+        atlantis_services: "{{ core_services.results[0].resources | default([]) }}"
+        seaweedfs_services: "{{ core_services.results[1].resources | default([]) }}"
+      ansible.builtin.assert:
+        that:
+          - atlantis_services | length == 1
+          - seaweedfs_services | length == 1
+          - atlantis_services[0].spec.clusterIP is defined
+          - seaweedfs_services[0].spec.clusterIP is defined
+        fail_msg: "Atlantis or SeaweedFS service is missing — aborting before touching any host."
+
+    - name: Gate on the Atlantis and SeaweedFS health endpoints
+      vars:
+        atlantis_ip: "{{ core_services.results[0].resources[0].spec.clusterIP }}"
+        seaweedfs_ip: "{{ core_services.results[1].resources[0].spec.clusterIP }}"
+      block:
+        - name: Check the Atlantis health endpoint
+          ansible.builtin.uri:
+            url: "http://{{ atlantis_ip }}:80/healthz"
+            status_code: 200
+          register: preflight_atlantis
+          delegate_to: localhost
+          become: false
+          check_mode: false
+
+        - name: Check the SeaweedFS S3 endpoint
+          ansible.builtin.uri:
+            url: "http://{{ seaweedfs_ip }}:8333/"
+            status_code: [200, 403]
+          register: preflight_seaweedfs_s3
+          delegate_to: localhost
+          become: false
+          check_mode: false
+
+        - name: Check the SeaweedFS master endpoint
+          ansible.builtin.uri:
+            url: "http://{{ seaweedfs_ip }}:9333/cluster/status"
+            status_code: 200
+          register: preflight_seaweedfs_master
+          delegate_to: localhost
+          become: false
+          check_mode: false
+
+    - name: Query the Envoy Gateway public service
+      kubernetes.core.k8s_info:
+        kubeconfig: "{{ windrunner_kubeconfig }}"
+        api_version: v1
+        kind: Service
+        namespace: envoy-gateway-system
+        label_selectors:
+          - gateway.networking.k8s.io/gateway-name=public
+      register: envoy_service
+      delegate_to: localhost
+      become: false
+      check_mode: false
+
+    - name: Query the Envoy Gateway proxy pods
+      kubernetes.core.k8s_info:
+        kubeconfig: "{{ windrunner_kubeconfig }}"
+        api_version: v1
+        kind: Pod
+        namespace: envoy-gateway-system
+        label_selectors:
+          - gateway.networking.k8s.io/gateway-name=public
+      register: envoy_pods
+      delegate_to: localhost
+      become: false
+      check_mode: false
+
+    - name: Abort if the Envoy Gateway service or pods are not ready
+      ansible.builtin.assert:
+        that:
+          - envoy_service.resources | default([]) | length > 0
+          - (envoy_service.resources[0].status.loadBalancer.ingress | default([])) | length > 0
+          - envoy_pods.resources | default([]) | length > 0
+          - >-
+            (envoy_pods.resources | selectattr('status.conditions', 'defined')
+             | map(attribute='status.conditions') | flatten
+             | selectattr('type', 'equalto', 'Ready')
+             | selectattr('status', 'equalto', 'True') | list | length)
+            == (envoy_pods.resources | length)
+        fail_msg: "Envoy Gateway public service or proxy pods are not ready — aborting before touching any host."
+
+    - name: Abort unless the NAS is reachable
+      ansible.builtin.wait_for:
+        host: "{{ hostvars['nas'].ansible_host }}"
+        port: "{{ item }}"
+        state: started
+        timeout: 10
+      loop:
+        - 22
+        - 2049
+      delegate_to: localhost
+      become: false
+      check_mode: false

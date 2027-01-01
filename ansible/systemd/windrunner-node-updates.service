@@ -1,0 +1,13 @@
+[Unit]
+Description=Weekly windrunner + NAS host maintenance (pre-reboot phase)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=deschain
+RuntimeDirectory=windrunner-node-updates
+ExecStartPre=/usr/bin/git -C /home/deschain/homelab/homelab-kubernetes pull --ff-only
+ExecStartPre=-/home/deschain/homelab/homelab-kubernetes/ansible/windrunner-setup.sh
+ExecStart=/home/deschain/homelab/homelab-kubernetes/ansible/run-windrunner-maintenance.sh pre
+TimeoutStartSec=2h

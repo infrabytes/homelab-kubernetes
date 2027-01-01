@@ -8,10 +8,13 @@ the cluster rule groups, the Cilium folder, the hand-authored Network Policies
 dashboard, Adaptive Metrics — moved there or was deleted. What is left is only
 what must survive the cluster dying:
 
-- the **Talos folder** and the **PVE-maintenance dashboard**;
+- the **Talos folder** and the **PVE-maintenance** and **Windrunner Host
+  Maintenance** dashboards;
 - the **`proxmox-maintenance` rules** (fed by `ansible/proxmox-node-updates.yml`
-  pushing to Cloud Loki) and the **`watchdog` rule** ("Cluster heartbeat
-  missing", fed by `platform/observability/heartbeat-cronjob.yaml`).
+  pushing to Cloud Loki), the **`windrunner-maintenance` rules** (fed by
+  `ansible/windrunner-node-updates.yml` pushing to Cloud Loki) and the
+  **`watchdog` rule** ("Cluster heartbeat missing", fed by
+  `platform/observability/heartbeat-cronjob.yaml`).
 
 This is a dead-man switch, not a monitoring stack: keep it small, and keep every
 rule's data source something the cluster cannot deliver itself. The heartbeat

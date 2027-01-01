@@ -106,7 +106,8 @@ docs/               cross-cutting ops docs (network-policies.md)
 hack/               laptop-side dev tooling; grafana-dev/ runs a disposable local Grafana
                     and exports authored dashboards into the ConfigMap-backed CRs
 ansible/            rolling PVE host maintenance playbook (proxmox01-04) + windrunner
-                    systemd units, plus windrunner-k3s.yml (k3s management
+                    and NAS maintenance playbook/systemd units (Saturday 04:00
+                    timer, post-boot resume) + windrunner-k3s.yml (k3s management
                     cluster + Atlantis/SeaweedFS/ESO bootstrap and kubelet
                     sysctls); see ansible/README.md
 .github/            CI workflows + scripts (pre-commit, PR preview diff)
@@ -657,6 +658,21 @@ before the next host, and reports per-host lines to Grafana Cloud Loki
 `infra/grafana-cloud-config/maintenance_alerts.tf`). Manual dry run and
 single-host canary commands are in
 [`ansible/README.md`](ansible/README.md#commands).
+
+### Windrunner + NAS host maintenance
+
+The windrunner k3s host and the NAS LXC are patched automatically every
+Saturday 04:00 (Europe/Vienna) by `ansible/windrunner-node-updates.yml` from
+the windrunner systemd timer: the NAS is patched (and restarted cleanly via
+`pct` only when required) before windrunner; windrunner is patched, and only
+when required quiesced (graceful drain, clean k3s stop), rebooted and resumed
+by the boot-time `windrunner-node-updates-postboot.service` with a health gate
+before the Talos-folder Alertmanager silences are lifted on both Grafanas.
+Reports go to Grafana Cloud Loki under `job="windrunner-node-updates"`; the
+failed-run + 8-day dead-man alert rules and the Windrunner Host Maintenance
+dashboard live in `infra/grafana-cloud-config/`. Dry run, canary and recovery
+commands are in [`ansible/README.md`](ansible/README.md). k3s itself stays
+owned by `ansible/windrunner-k3s.yml`.
 
 ## Further reading
 

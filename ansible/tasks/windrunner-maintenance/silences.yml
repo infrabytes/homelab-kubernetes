@@ -1,0 +1,103 @@
+---
+- name: Reset the created silence ID map
+  ansible.builtin.set_fact:
+    created_silences: []
+    created_silence_ids: {}
+  when:
+    - silence_action == 'create'
+    - not ansible_check_mode
+
+- name: Put the Talos alerts in downtime on both Grafanas
+  vars:
+    silence_targets:
+      - name: cloud
+        base: "{{ lookup('ansible.builtin.env', 'grafana_cloud_stack_url') }}api/alertmanager/grafana/api/v2"
+        headers:
+          Authorization: "Bearer {{ lookup('ansible.builtin.env', 'grafana_cloud_stack_sa_token') }}"
+      - name: local
+        base: "{{ grafana_url }}/api/alertmanager/grafana/api/v2"
+        headers:
+          Authorization: "Basic {{ ('admin:' ~ lookup('ansible.builtin.env', 'grafana_admin_password')) | b64encode }}"
+  ansible.builtin.uri:
+    url: "{{ item.base }}/silences"
+    method: POST
+    headers: "{{ item.headers }}"
+    body_format: json
+    body:
+      matchers:
+        - name: grafana_folder
+          value: Talos
+          isRegex: false
+          isEqual: true
+      startsAt: "{{ ansible_date_time.iso8601 }}"
+      endsAt: "{{ '%Y-%m-%dT%H:%M:%SZ' | strftime((ansible_date_time.epoch | int) + silence_duration_seconds) }}"
+      createdBy: windrunner-node-updates
+      comment: Windrunner + NAS host maintenance
+    status_code: [200, 202]
+  loop: "{{ silence_targets }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: silence_create_result
+  delegate_to: localhost
+  become: false
+  when:
+    - silence_action == 'create'
+    - not ansible_check_mode
+  failed_when: false
+
+- name: Record the created Alertmanager silences
+  ansible.builtin.set_fact:
+    created_silences: >-
+      {{ silence_create_result.results | default([])
+         | selectattr('json', 'defined')
+         | selectattr('json.silenceID', 'defined') | list }}
+  when:
+    - silence_action == 'create'
+    - not ansible_check_mode
+
+- name: Map the created silence names to IDs
+  ansible.builtin.set_fact:
+    created_silence_ids: "{{ created_silence_ids | default({}) | combine({item.item.name: item.json.silenceID}) }}"
+  loop: "{{ created_silences | default([]) }}"
+  loop_control:
+    label: "{{ item.item.name }}"
+  when:
+    - silence_action == 'create'
+    - not ansible_check_mode
+
+- name: Assert both Alertmanager silences were created
+  ansible.builtin.assert:
+    that:
+      - created_silence_ids | default({}) | length == 2
+    fail_msg: >-
+      Could not create both Grafana Alertmanager silences (cloud + local):
+      {{ silence_create_result.results | default([]) | map(attribute='msg', default='') | select | join('; ') | truncate(300, true, '') }}
+  when:
+    - silence_action == 'create'
+    - not ansible_check_mode
+
+- name: Lift the Alertmanager silences
+  vars:
+    silence_targets:
+      - name: cloud
+        base: "{{ lookup('ansible.builtin.env', 'grafana_cloud_stack_url') }}api/alertmanager/grafana/api/v2"
+        headers:
+          Authorization: "Bearer {{ lookup('ansible.builtin.env', 'grafana_cloud_stack_sa_token') }}"
+      - name: local
+        base: "{{ grafana_url }}/api/alertmanager/grafana/api/v2"
+        headers:
+          Authorization: "Basic {{ ('admin:' ~ lookup('ansible.builtin.env', 'grafana_admin_password')) | b64encode }}"
+  ansible.builtin.uri:
+    url: "{{ item.base }}/silence/{{ silence_ids[item.name] }}"
+    method: DELETE
+    headers: "{{ item.headers }}"
+    status_code: [200, 404]
+  loop: "{{ silence_targets | selectattr('name', 'in', silence_ids | default({}) | list) | list }}"
+  loop_control:
+    label: "{{ item.name }}"
+  delegate_to: localhost
+  become: false
+  when:
+    - silence_action == 'lift'
+    - not ansible_check_mode
+  failed_when: false
