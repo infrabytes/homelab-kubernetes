@@ -94,3 +94,15 @@ spec:
       grafanaInstance: main
   title: Observability
   uid: observability
+---
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaFolder
+metadata:
+  name: foodie
+  namespace: observability
+spec:
+  instanceSelector:
+    matchLabels:
+      grafanaInstance: main
+  title: Foodie
+  uid: foodie

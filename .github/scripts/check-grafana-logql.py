@@ -116,6 +116,7 @@ def substitute(expr, interval):
         "container": ALL_VALUE,
         "stream": ALL_VALUE,
         "pod": ".*",
+        "agent": ALL_VALUE,
         "query": "",
         "__interval": interval,
         "__rate_interval": interval,
