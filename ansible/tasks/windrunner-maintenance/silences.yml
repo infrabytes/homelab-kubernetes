@@ -40,6 +40,7 @@
   register: silence_create_result
   delegate_to: localhost
   become: false
+  no_log: true
   when:
     - silence_action == 'create'
     - not ansible_check_mode
@@ -97,6 +98,7 @@
     label: "{{ item.name }}"
   delegate_to: localhost
   become: false
+  no_log: true
   when:
     - silence_action == 'lift'
     - not ansible_check_mode
