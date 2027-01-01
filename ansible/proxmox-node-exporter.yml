@@ -1,5 +1,5 @@
 - name: Install node_exporter on the PVE hosts
-  hosts: pve
+  hosts: pve:pve_standalone
   max_fail_percentage: 0
   gather_facts: false
   tasks:
@@ -39,9 +39,11 @@
         mode: "0644"
       notify: Restart prometheus-node-exporter
 
-    - name: Install prometheus-node-exporter
+    - name: Install prometheus-node-exporter and collectors
       ansible.builtin.apt:
-        name: prometheus-node-exporter
+        name:
+          - prometheus-node-exporter
+          - prometheus-node-exporter-collectors
         state: present
         update_cache: false
 
@@ -51,6 +53,16 @@
         enabled: true
         state: started
         daemon_reload: true
+
+    - name: Enable and start textfile collector timers
+      ansible.builtin.systemd:
+        name: "{{ item }}"
+        enabled: true
+        state: started
+      loop:
+        - prometheus-node-exporter-smartmon.timer
+        - prometheus-node-exporter-nvme.timer
+        - prometheus-node-exporter-apt.timer
 
   handlers:
     - name: Restart prometheus-node-exporter

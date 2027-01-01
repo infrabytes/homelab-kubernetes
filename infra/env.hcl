@@ -171,6 +171,11 @@ locals {
     # contact point sends to the Argo Events EventSource. try() keeps the units
     # valid until the value lands in SOPS.
     alert_triage_webhook_token = try(local.secrets.alert_triage_webhook_token, "")
+
+    # Read-only Proxmox API tokens for prometheus-pve-exporter
+    # (platform/observability/pve-exporter.yaml), rendered into pve-exporter-config.
+    proxmox_pve_exporter_token_cluster    = local.secrets.proxmox_pve_exporter_token_cluster
+    proxmox_pve_exporter_token_standalone = local.secrets.proxmox_pve_exporter_token_standalone
   }
 
   # Grafana Cloud watchdog: stack API access for the grafana/grafana provider.

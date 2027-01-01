@@ -1,0 +1,573 @@
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaAlertRuleGroup
+metadata:
+  name: proxmox
+  namespace: observability
+spec:
+  name: proxmox
+  folderUID: talos
+  interval: 60s
+  instanceSelector:
+    matchLabels:
+      grafanaInstance: main
+  rules:
+    - uid: pve-host-down
+      title: Proxmox host down
+      condition: threshold
+      for: 5m
+      noDataState: OK
+      execErrState: Alerting
+      annotations:
+        summary: "Proxmox host {{ $labels.instance }} node_exporter is down or missing"
+      labels:
+        severity: critical
+      data:
+        - refId: query
+          queryType: prometheus
+          datasourceUid: victoriametrics
+          relativeTimeRange: {from: 660, to: 60}
+          model:
+            datasource: {type: prometheus, uid: victoriametrics}
+            expr: '(up{job="pve-node"} == bool 0) or (absent(up{job="pve-node"}) == bool 1)'
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+            range: false
+            refId: query
+        - refId: threshold
+          queryType: threshold
+          datasourceUid: __expr__
+          relativeTimeRange: {from: 0, to: 0}
+          model:
+            conditions: [{evaluator: {params: [0], type: gt}}]
+            datasource: {type: __expr__, uid: __expr__}
+            expression: query
+            intervalMs: 1000
+            maxDataPoints: 43200
+            refId: threshold
+            type: threshold
+    - uid: pve-exporter-down
+      title: Proxmox API exporter down
+      condition: threshold
+      for: 5m
+      noDataState: OK
+      execErrState: Alerting
+      annotations:
+        summary: "prometheus-pve-exporter scrape {{ $labels.instance }} is down or missing"
+      labels:
+        severity: critical
+      data:
+        - refId: query
+          queryType: prometheus
+          datasourceUid: victoriametrics
+          relativeTimeRange: {from: 660, to: 60}
+          model:
+            datasource: {type: prometheus, uid: victoriametrics}
+            expr: '(up{job="pve-exporter"} == bool 0) or (absent(up{job="pve-exporter"}) == bool 1)'
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+            range: false
+            refId: query
+        - refId: threshold
+          queryType: threshold
+          datasourceUid: __expr__
+          relativeTimeRange: {from: 0, to: 0}
+          model:
+            conditions: [{evaluator: {params: [0], type: gt}}]
+            datasource: {type: __expr__, uid: __expr__}
+            expression: query
+            intervalMs: 1000
+            maxDataPoints: 43200
+            refId: threshold
+            type: threshold
+    - uid: pve-guest-stopped
+      title: Proxmox guest stopped
+      condition: threshold
+      for: 5m
+      noDataState: OK
+      execErrState: Alerting
+      annotations:
+        summary: "Proxmox guest {{ $labels.id }} is not running"
+      labels:
+        severity: critical
+      data:
+        - refId: query
+          queryType: prometheus
+          datasourceUid: victoriametrics
+          relativeTimeRange: {from: 660, to: 60}
+          model:
+            datasource: {type: prometheus, uid: victoriametrics}
+            expr: 'pve_up{id=~"qemu/210|qemu/211|qemu/212|qemu/213|qemu/1001|lxc/100"} == bool 0'
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+            range: false
+            refId: query
+        - refId: threshold
+          queryType: threshold
+          datasourceUid: __expr__
+          relativeTimeRange: {from: 0, to: 0}
+          model:
+            conditions: [{evaluator: {params: [0], type: gt}}]
+            datasource: {type: __expr__, uid: __expr__}
+            expression: query
+            intervalMs: 1000
+            maxDataPoints: 43200
+            refId: threshold
+            type: threshold
+    - uid: pve-node-offline
+      title: Proxmox cluster node offline
+      condition: threshold
+      for: 5m
+      noDataState: OK
+      execErrState: Alerting
+      annotations:
+        summary: "Proxmox cluster node {{ $labels.id }} is offline"
+      labels:
+        severity: critical
+      data:
+        - refId: query
+          queryType: prometheus
+          datasourceUid: victoriametrics
+          relativeTimeRange: {from: 660, to: 60}
+          model:
+            datasource: {type: prometheus, uid: victoriametrics}
+            expr: 'pve_up{id=~"node/proxmox0[1-4]"} == bool 0'
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+            range: false
+            refId: query
+        - refId: threshold
+          queryType: threshold
+          datasourceUid: __expr__
+          relativeTimeRange: {from: 0, to: 0}
+          model:
+            conditions: [{evaluator: {params: [0], type: gt}}]
+            datasource: {type: __expr__, uid: __expr__}
+            expression: query
+            intervalMs: 1000
+            maxDataPoints: 43200
+            refId: threshold
+            type: threshold
+    - uid: pve-quorum-lost
+      title: Proxmox cluster quorum lost
+      condition: threshold
+      for: 2m
+      noDataState: OK
+      execErrState: Alerting
+      annotations:
+        summary: "Proxmox cluster {{ $labels.id }} has lost quorum"
+      labels:
+        severity: critical
+      data:
+        - refId: query
+          queryType: prometheus
+          datasourceUid: victoriametrics
+          relativeTimeRange: {from: 660, to: 60}
+          model:
+            datasource: {type: prometheus, uid: victoriametrics}
+            expr: 'pve_cluster_info{quorate="0"} == 1'
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+            range: false
+            refId: query
+        - refId: threshold
+          queryType: threshold
+          datasourceUid: __expr__
+          relativeTimeRange: {from: 0, to: 0}
+          model:
+            conditions: [{evaluator: {params: [0], type: gt}}]
+            datasource: {type: __expr__, uid: __expr__}
+            expression: query
+            intervalMs: 1000
+            maxDataPoints: 43200
+            refId: threshold
+            type: threshold
+    - uid: pve-storage-inactive
+      title: Proxmox storage inactive
+      condition: threshold
+      for: 5m
+      noDataState: OK
+      execErrState: Alerting
+      annotations:
+        summary: "Proxmox storage {{ $labels.id }} is inactive"
+      labels:
+        severity: critical
+      data:
+        - refId: query
+          queryType: prometheus
+          datasourceUid: victoriametrics
+          relativeTimeRange: {from: 660, to: 60}
+          model:
+            datasource: {type: prometheus, uid: victoriametrics}
+            expr: 'pve_up{id=~"storage/.*"} == bool 0'
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+            range: false
+            refId: query
+        - refId: threshold
+          queryType: threshold
+          datasourceUid: __expr__
+          relativeTimeRange: {from: 0, to: 0}
+          model:
+            conditions: [{evaluator: {params: [0], type: gt}}]
+            datasource: {type: __expr__, uid: __expr__}
+            expression: query
+            intervalMs: 1000
+            maxDataPoints: 43200
+            refId: threshold
+            type: threshold
+    - uid: pve-storage-usage-warning
+      title: Proxmox storage usage warning
+      condition: threshold
+      for: 15m
+      noDataState: OK
+      execErrState: Alerting
+      annotations:
+        summary: "Proxmox storage {{ $labels.id }} is above 80% used"
+      labels:
+        severity: warning
+      data:
+        - refId: query
+          queryType: prometheus
+          datasourceUid: victoriametrics
+          relativeTimeRange: {from: 660, to: 60}
+          model:
+            datasource: {type: prometheus, uid: victoriametrics}
+            expr: '(100 * pve_disk_usage_bytes{id=~"storage/.*"} / pve_disk_size_bytes{id=~"storage/.*"}) > 80'
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+            range: false
+            refId: query
+        - refId: threshold
+          queryType: threshold
+          datasourceUid: __expr__
+          relativeTimeRange: {from: 0, to: 0}
+          model:
+            conditions: [{evaluator: {params: [0], type: gt}}]
+            datasource: {type: __expr__, uid: __expr__}
+            expression: query
+            intervalMs: 1000
+            maxDataPoints: 43200
+            refId: threshold
+            type: threshold
+    - uid: pve-storage-usage-critical
+      title: Proxmox storage usage critical
+      condition: threshold
+      for: 5m
+      noDataState: OK
+      execErrState: Alerting
+      annotations:
+        summary: "Proxmox storage {{ $labels.id }} is above 90% used"
+      labels:
+        severity: critical
+      data:
+        - refId: query
+          queryType: prometheus
+          datasourceUid: victoriametrics
+          relativeTimeRange: {from: 660, to: 60}
+          model:
+            datasource: {type: prometheus, uid: victoriametrics}
+            expr: '(100 * pve_disk_usage_bytes{id=~"storage/.*"} / pve_disk_size_bytes{id=~"storage/.*"}) > 90'
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+            range: false
+            refId: query
+        - refId: threshold
+          queryType: threshold
+          datasourceUid: __expr__
+          relativeTimeRange: {from: 0, to: 0}
+          model:
+            conditions: [{evaluator: {params: [0], type: gt}}]
+            datasource: {type: __expr__, uid: __expr__}
+            expression: query
+            intervalMs: 1000
+            maxDataPoints: 43200
+            refId: threshold
+            type: threshold
+    - uid: pve-root-disk-warning
+      title: Proxmox root disk usage warning
+      condition: threshold
+      for: 15m
+      noDataState: OK
+      execErrState: Alerting
+      annotations:
+        summary: "Proxmox host {{ $labels.instance }} root filesystem is above 80% used"
+      labels:
+        severity: warning
+      data:
+        - refId: query
+          queryType: prometheus
+          datasourceUid: victoriametrics
+          relativeTimeRange: {from: 660, to: 60}
+          model:
+            datasource: {type: prometheus, uid: victoriametrics}
+            expr: '(100 * (1 - node_filesystem_avail_bytes{job="pve-node",mountpoint="/"} / node_filesystem_size_bytes{job="pve-node",mountpoint="/"})) > 80'
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+            range: false
+            refId: query
+        - refId: threshold
+          queryType: threshold
+          datasourceUid: __expr__
+          relativeTimeRange: {from: 0, to: 0}
+          model:
+            conditions: [{evaluator: {params: [0], type: gt}}]
+            datasource: {type: __expr__, uid: __expr__}
+            expression: query
+            intervalMs: 1000
+            maxDataPoints: 43200
+            refId: threshold
+            type: threshold
+    - uid: pve-root-disk-critical
+      title: Proxmox root disk usage critical
+      condition: threshold
+      for: 5m
+      noDataState: OK
+      execErrState: Alerting
+      annotations:
+        summary: "Proxmox host {{ $labels.instance }} root filesystem is above 90% used"
+      labels:
+        severity: critical
+      data:
+        - refId: query
+          queryType: prometheus
+          datasourceUid: victoriametrics
+          relativeTimeRange: {from: 660, to: 60}
+          model:
+            datasource: {type: prometheus, uid: victoriametrics}
+            expr: '(100 * (1 - node_filesystem_avail_bytes{job="pve-node",mountpoint="/"} / node_filesystem_size_bytes{job="pve-node",mountpoint="/"})) > 90'
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+            range: false
+            refId: query
+        - refId: threshold
+          queryType: threshold
+          datasourceUid: __expr__
+          relativeTimeRange: {from: 0, to: 0}
+          model:
+            conditions: [{evaluator: {params: [0], type: gt}}]
+            datasource: {type: __expr__, uid: __expr__}
+            expression: query
+            intervalMs: 1000
+            maxDataPoints: 43200
+            refId: threshold
+            type: threshold
+    - uid: pve-zfs-unhealthy
+      title: ZFS pool unhealthy
+      condition: threshold
+      for: 5m
+      noDataState: OK
+      execErrState: Alerting
+      annotations:
+        summary: "ZFS pool {{ $labels.zpool }} on {{ $labels.instance }} is {{ $labels.state }}"
+      labels:
+        severity: critical
+      data:
+        - refId: query
+          queryType: prometheus
+          datasourceUid: victoriametrics
+          relativeTimeRange: {from: 660, to: 60}
+          model:
+            datasource: {type: prometheus, uid: victoriametrics}
+            expr: 'node_zfs_zpool_state{job="pve-node",state=~"degraded|faulted|offline|removed|unavail|suspended"} == 1'
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+            range: false
+            refId: query
+        - refId: threshold
+          queryType: threshold
+          datasourceUid: __expr__
+          relativeTimeRange: {from: 0, to: 0}
+          model:
+            conditions: [{evaluator: {params: [0], type: gt}}]
+            datasource: {type: __expr__, uid: __expr__}
+            expression: query
+            intervalMs: 1000
+            maxDataPoints: 43200
+            refId: threshold
+            type: threshold
+    - uid: pve-cpu-temp-warning
+      title: Proxmox CPU temperature warning
+      condition: threshold
+      for: 10m
+      noDataState: OK
+      execErrState: Alerting
+      annotations:
+        summary: "Proxmox host {{ $labels.instance }} CPU temperature is above 75C"
+      labels:
+        severity: warning
+      data:
+        - refId: query
+          queryType: prometheus
+          datasourceUid: victoriametrics
+          relativeTimeRange: {from: 660, to: 60}
+          model:
+            datasource: {type: prometheus, uid: victoriametrics}
+            expr: 'max by (instance) (node_hwmon_temp_celsius{job="pve-node",chip=~".*coretemp.*"}) > 75'
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+            range: false
+            refId: query
+        - refId: threshold
+          queryType: threshold
+          datasourceUid: __expr__
+          relativeTimeRange: {from: 0, to: 0}
+          model:
+            conditions: [{evaluator: {params: [0], type: gt}}]
+            datasource: {type: __expr__, uid: __expr__}
+            expression: query
+            intervalMs: 1000
+            maxDataPoints: 43200
+            refId: threshold
+            type: threshold
+    - uid: pve-cpu-temp-critical
+      title: Proxmox CPU temperature critical
+      condition: threshold
+      for: 5m
+      noDataState: OK
+      execErrState: Alerting
+      annotations:
+        summary: "Proxmox host {{ $labels.instance }} CPU temperature is above 85C"
+      labels:
+        severity: critical
+      data:
+        - refId: query
+          queryType: prometheus
+          datasourceUid: victoriametrics
+          relativeTimeRange: {from: 660, to: 60}
+          model:
+            datasource: {type: prometheus, uid: victoriametrics}
+            expr: 'max by (instance) (node_hwmon_temp_celsius{job="pve-node",chip=~".*coretemp.*"}) > 85'
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+            range: false
+            refId: query
+        - refId: threshold
+          queryType: threshold
+          datasourceUid: __expr__
+          relativeTimeRange: {from: 0, to: 0}
+          model:
+            conditions: [{evaluator: {params: [0], type: gt}}]
+            datasource: {type: __expr__, uid: __expr__}
+            expression: query
+            intervalMs: 1000
+            maxDataPoints: 43200
+            refId: threshold
+            type: threshold
+    - uid: pve-smart-failing
+      title: Proxmox SMART disk failing
+      condition: threshold
+      for: 5m
+      noDataState: OK
+      execErrState: Alerting
+      annotations:
+        summary: "SMART health failing for {{ $labels.disk }} on {{ $labels.instance }}"
+      labels:
+        severity: critical
+      data:
+        - refId: query
+          queryType: prometheus
+          datasourceUid: victoriametrics
+          relativeTimeRange: {from: 660, to: 60}
+          model:
+            datasource: {type: prometheus, uid: victoriametrics}
+            expr: 'smartmon_device_smart_healthy{job="pve-node"} == bool 0'
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+            range: false
+            refId: query
+        - refId: threshold
+          queryType: threshold
+          datasourceUid: __expr__
+          relativeTimeRange: {from: 0, to: 0}
+          model:
+            conditions: [{evaluator: {params: [0], type: gt}}]
+            datasource: {type: __expr__, uid: __expr__}
+            expression: query
+            intervalMs: 1000
+            maxDataPoints: 43200
+            refId: threshold
+            type: threshold
+    - uid: pve-cpu-saturation
+      title: Proxmox CPU saturation
+      condition: threshold
+      for: 15m
+      noDataState: OK
+      execErrState: Alerting
+      annotations:
+        summary: "Proxmox host {{ $labels.instance }} CPU usage is above 90%"
+      labels:
+        severity: warning
+      data:
+        - refId: query
+          queryType: prometheus
+          datasourceUid: victoriametrics
+          relativeTimeRange: {from: 660, to: 60}
+          model:
+            datasource: {type: prometheus, uid: victoriametrics}
+            expr: '(100 - (avg by (instance) (rate(node_cpu_seconds_total{job="pve-node",mode="idle"}[5m])) * 100)) > 90'
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+            range: false
+            refId: query
+        - refId: threshold
+          queryType: threshold
+          datasourceUid: __expr__
+          relativeTimeRange: {from: 0, to: 0}
+          model:
+            conditions: [{evaluator: {params: [0], type: gt}}]
+            datasource: {type: __expr__, uid: __expr__}
+            expression: query
+            intervalMs: 1000
+            maxDataPoints: 43200
+            refId: threshold
+            type: threshold
+    - uid: pve-memory-saturation
+      title: Proxmox memory saturation
+      condition: threshold
+      for: 15m
+      noDataState: OK
+      execErrState: Alerting
+      annotations:
+        summary: "Proxmox host {{ $labels.instance }} memory usage is above 90%"
+      labels:
+        severity: warning
+      data:
+        - refId: query
+          queryType: prometheus
+          datasourceUid: victoriametrics
+          relativeTimeRange: {from: 660, to: 60}
+          model:
+            datasource: {type: prometheus, uid: victoriametrics}
+            expr: '(100 * (1 - node_memory_MemAvailable_bytes{job="pve-node"} / node_memory_MemTotal_bytes{job="pve-node"})) > 90'
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+            range: false
+            refId: query
+        - refId: threshold
+          queryType: threshold
+          datasourceUid: __expr__
+          relativeTimeRange: {from: 0, to: 0}
+          model:
+            conditions: [{evaluator: {params: [0], type: gt}}]
+            datasource: {type: __expr__, uid: __expr__}
+            expression: query
+            intervalMs: 1000
+            maxDataPoints: 43200
+            refId: threshold
+            type: threshold

@@ -114,6 +114,14 @@
           "longhorn_healthy_timeout": 900
         }
       },
+      "pve_standalone": {
+        "hosts": {
+          "proxmox": {
+            "ansible_host": "192.168.0.21",
+            "ansible_user": "root"
+          }
+        }
+      },
       "management": {
         "hosts": {
           "windrunner": {

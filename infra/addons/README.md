@@ -99,7 +99,7 @@ unit before ArgoCD exists, so an ArgoCD-owned namespace would fail the apply.
   SOPS) that the Headlamp chart reads via `config.oidc.externalSecret`. See
   [`platform/headlamp`](../../platform/headlamp/README.md).
 - `k8s-monitoring`, `arc-systems`, `arc-runners`, `observability` (+ its
-  Grafana Secrets).
+  Grafana Secrets and the `pve-exporter-config` Proxmox API tokens).
 
 ### **cert-manager + external-dns secrets**
 
