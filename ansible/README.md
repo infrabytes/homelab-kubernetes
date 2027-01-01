@@ -107,16 +107,24 @@ console into the VM from the PVE UI, then continue as above.
 
 ## node_exporter on the PVE hosts
 
-`proxmox-node-exporter.yml` installs the Debian `prometheus-node-exporter`
-package (upgrades then ride the Sunday `full-upgrade` rolls) plus a systemd
-drop-in, `systemd/prometheus-node-exporter-override.conf`. The drop-in runs
-the service as root because the RAPL energy counters
+`proxmox-node-exporter.yml` targets all five PVE hosts: the clustered
+`proxmox01`-`proxmox04` hosts in the `pve` group and the standalone
+`proxmox` host at `192.168.0.21` in the `pve_standalone` group. It installs
+the Debian `prometheus-node-exporter` and
+`prometheus-node-exporter-collectors` packages (upgrades then ride the Sunday
+`full-upgrade` rolls on the cluster; the standalone host is not part of
+`proxmox-node-updates.yml`) plus a systemd drop-in,
+`systemd/prometheus-node-exporter-override.conf`. The drop-in runs the
+service as root because the RAPL energy counters
 (`/sys/class/powercap/*/energy_uj`) are 0400 root-only — with the packaged
 `User=prometheus` the rapl collector exports nothing — and adds
 `--collector.rapl.enable-zone-label`, so power comes out as
 `node_rapl_joules_total` with a `rapl_zone` label (package/core/uncore/dram).
-Hosts that carry the earlier standalone binary install are migrated
-idempotently (unit stopped and removed, binary deleted).
+The collectors package supplies the SMART, NVMe and APT textfile timers
+(`node_exporter` 1.9.0 has no `smartctl` collector, so SMART health comes from
+the `smartmon.sh` textfile series instead). Hosts that carry the earlier
+standalone binary install are migrated idempotently (unit stopped and removed,
+binary deleted).
 
 The Talos nodes are QEMU guests — `/sys/class/hwmon` and
 `/sys/class/powercap` are empty inside the guests — so the Node Exporter Full
@@ -203,6 +211,6 @@ kubeconfig lands (`/tmp/windrunner-kubeconfig` by default).
 - ansible-core with the collections pinned in `requirements.yml`
   (`community.proxmox`, `kubernetes.core`) plus `proxmoxer` and
   `kubernetes` Python packages.
-- Root SSH to the four PVE hosts and an admin kubeconfig at
-  `infra/cluster/artifacts/kubeconfig`.
+- Root SSH to the four clustered PVE hosts, the standalone `.21` host, and an
+  admin kubeconfig at `infra/cluster/artifacts/kubeconfig`.
 - `sops` + the age key for `infra/secrets.sops.yaml`.

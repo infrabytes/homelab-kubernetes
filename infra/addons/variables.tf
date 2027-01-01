@@ -138,3 +138,17 @@ variable "alert_triage_webhook_token" {
   default     = ""
   sensitive   = true
 }
+
+variable "proxmox_pve_exporter_token_cluster" {
+  description = "Read-only Proxmox API token (PVEAuditor) for the 4-node cluster endpoint, rendered into the pve-exporter-config Secret for prometheus-pve-exporter."
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
+variable "proxmox_pve_exporter_token_standalone" {
+  description = "Read-only Proxmox API token (PVEAuditor) for the standalone host 192.168.0.21, rendered into the pve-exporter-config Secret for prometheus-pve-exporter."
+  type        = string
+  default     = ""
+  sensitive   = true
+}
