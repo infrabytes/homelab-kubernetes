@@ -28,9 +28,9 @@ ArgoCD from this repo (`platform/` + `apps/`). Pushing to `main` deploys.
 | External Secrets Operator   | Syncs Secrets from OpenBao via namespaced stores on Talos and `openbao-windrunner` ClusterSecretStore (read-only AppRole `eso-windrunner`, `secret/windrunner-*`); e.g. `arc-runner-auth` |
 | Reloader                     | Restarts pods on referenced ConfigMap/Secret changes, opt-in (`reloader.stakater.com/auto`): velero, tailscale operator, external-dns, headlamp, grafana-mcp, Grafana datasource ConfigMap |
 | Longhorn                     | Worker-node block storage (dedicated 100 GiB disks, no reserved space, 150% scheduled-size overprovisioning); UI longhorn.icaninto.space behind Authentik forward auth; small state only (Grafana Postgres, ARC tool cache) |
-| csi-driver-nfs + `nfs-nas`   | NFS CSI on both clusters (NAS 192.168.0.22:/nas, Retain): Talos VictoriaMetrics/Loki PVCs, windrunner `nas-media` RWX PV/PVC |
+| csi-driver-nfs + `nfs-nas`   | NFS CSI on both clusters (NAS 192.168.0.22:/nas, Retain): Talos VictoriaMetrics/Loki/Tempo PVCs, windrunner `nas-media` RWX PV/PVC |
 | Velero                       | kopia fs-backup (no CSI snapshots) of k8s metadata + Longhorn filesets to SeaweedFS bucket `homelab-kubernetes-backups`; daily 03:30, 14d TTL; ServiceMonitor + two `infra-health` alert rules; see [Cluster backups](#cluster-backups-velero) |
-| VictoriaMetrics + Loki       | Self-hosted VictoriaMetrics (single-node, 90-day) and Loki (single binary, TSDB v13, 2160h) in `observability` on `nfs-nas` PVCs |
+| VictoriaMetrics + Loki + Tempo | Self-hosted VictoriaMetrics (single-node, 90-day), Loki (single binary, TSDB v13, 2160h) and Tempo (single binary, OTLP receivers on 4317/4318, 72h) in `observability` on `nfs-nas` PVCs |
 | Grafana (OSS, local)         | Single grafana-operator instance (`observability`), GitOps CRs in `platform/observability/`; LAN grafana.icaninto.space (Authentik SSO) and tailnet |
 | Grafana MCP server           | Read-only mcp-grafana (`platform/grafana-mcp/`, `observability`): Viewer service account, `--disable-write --disable-api`, bearer token on `/mcp`; LAN grafana-mcp.icaninto.space |
 | Grafana Cloud (free tier)    | Out-of-cluster watchdog only: `proxmox-maintenance`, `windrunner-maintenance` + `cluster-heartbeat` rules to Discord; no cluster metrics/logs |
