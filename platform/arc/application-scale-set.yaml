@@ -32,10 +32,7 @@ spec:
                   persistentVolumeClaim:
                     claimName: gha-runner-tool-cache
                 - name: tool-cache-local
-                  # Capacity ceiling: the warm workflow keeps the seed a pure
-                  # function of the current pins (~1.7 GB hydrated), so 10 Gi
-                  # leaves ample headroom for future tool/env growth; a pod
-                  # exceeding it is evicted instead of eating node disk.
+                  # Capacity ceiling: the warm seed is ~1.7 GB hydrated; 10 Gi leaves headroom, and a pod exceeding it is evicted.
                   emptyDir:
                     sizeLimit: 10Gi
               containers:

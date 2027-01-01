@@ -1,6 +1,5 @@
 ---
-# Plain NetworkPolicy cannot name the API-server entity, so the Sensor's claim-creation
-# edge is a Cilium policy (same shape as external-secrets-allow-apiserver-egress).
+# Plain NetworkPolicy cannot name the API-server entity, so the Sensor's claim edge is a Cilium policy (same as external-secrets-allow-apiserver-egress).
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:

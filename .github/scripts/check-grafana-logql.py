@@ -1,23 +1,11 @@
 #!/usr/bin/env python3
-"""check-grafana-logql.py - execute every dashboard LogQL query against Loki.
+"""check-grafana-logql.py <dashboard.yaml>... - run every dashboard LogQL query against Loki.
 
-Reads the GrafanaDashboard ConfigMaps under platform/observability/dashboards/,
-extracts each Loki-backed panel target and template-variable query, substitutes
-Grafana's variables with match-everything stand-ins, and runs them against
-Loki (LOKI_URL if set, else the in-cluster service, else localhost:3100).
-
-A query that errors or returns success with no data fails the check: a stream
-selector over structured metadata (`pod`, `detected_level`) matches zero
-streams without an error and renders a permanently blank panel. Queries whose
-data is legitimately sparse get a longer lookback from
-logql-lookback-allowlist.yaml; an empty result still fails.
-
-A dashboard whose `__inputs` are not mapped by the GrafanaDashboard's
-`datasources` also fails: those panels keep the literal `${INPUT}` as their
-datasource uid and 404 at render time (a CR `variables` entry only sets a
-template variable's value, it does not resolve an input).
-
-Usage: check-grafana-logql.py <dashboard.yaml>...
+Substitutes Grafana variables with match-everything stand-ins. A query that
+errors or returns no data fails (structured-metadata selectors match zero
+streams silently); sparse queries use logql-lookback-allowlist.yaml. Dashboards
+whose `__inputs` are not mapped in the CR's `datasources` also fail (panels
+keep literal `${INPUT}` as datasource uid and 404 at render time).
 """
 
 import json

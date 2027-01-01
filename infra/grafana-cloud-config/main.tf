@@ -1,39 +1,22 @@
-# Grafana Cloud watchdog (out-of-cluster dead man).
-#
-# After the cutover the cluster's metrics and logs live in the local stack
-# (platform/observability); this unit keeps only what must survive the cluster
-# dying with them: the PVE- and windrunner-maintenance rules (fed by the
-# Ansible playbooks) and the cluster-heartbeat rule (fed by
-# platform/observability/heartbeat-cronjob.yaml pushing into Cloud Loki). Both
-# notify through the hand-configured `GrafanaBot` Discord contact point and the
-# notification policy rooted at it — they are not managed here; see README
-# ("Adopting existing resources") to import them.
-#
-# This unit is order-independent: the provider talks to the Grafana Cloud API,
-# not the cluster. Adopt hand-configured UI state (org preferences) via the
-# import workflow in README.md.
+# Grafana Cloud watchdog: maintenance + heartbeat rules only, out of the cluster.
+# Order-independent (Grafana Cloud API); Discord contact point/policy are hand-configured, see README.
 
 locals {
   stack_slug = regex("^https://([a-z0-9-]+)\\.grafana\\.net/?$", var.grafana_cloud_stack_url)[0]
 }
 
-# Grafana Cloud auto-provisions the managed Loki datasource on every stack; it
-# cannot be managed with Terraform, only referenced. The name pattern is always
-# `grafanacloud-<stack-slug>-logs`, with the slug taken from the stack URL.
+# Auto-provisioned managed Loki datasource (cannot be managed in TF).
 data "grafana_data_source" "loki" {
   name = "grafanacloud-${local.stack_slug}-logs"
 }
 
-# Alerting rule groups must live in a folder; dashboards are adopted into it.
+# Rule groups need a folder; dashboards are adopted into it.
 resource "grafana_folder" "talos" {
   title = "Talos"
   uid   = "talos"
 }
 
-# Rolling PVE host maintenance: per-host run results pushed by
-# ansible/proxmox-node-updates.yml to the managed Loki (job=proxmox-node-updates).
-# The single $${DS_LOKI} placeholder is filled with the managed Loki datasource
-# uid at apply time.
+# PVE maintenance results pushed by ansible/proxmox-node-updates.yml; $${DS_LOKI} filled at apply time.
 resource "grafana_dashboard" "proxmox_maintenance" {
   folder = grafana_folder.talos.id
   config_json = replace(
@@ -43,7 +26,7 @@ resource "grafana_dashboard" "proxmox_maintenance" {
   )
 }
 
-# Reboot-aware windrunner + NAS maintenance results pushed by ansible/windrunner-node-updates.yml.
+# windrunner + NAS maintenance results pushed by ansible/windrunner-node-updates.yml.
 resource "grafana_dashboard" "windrunner_maintenance" {
   folder = grafana_folder.talos.id
   config_json = replace(
@@ -53,10 +36,7 @@ resource "grafana_dashboard" "windrunner_maintenance" {
   )
 }
 
-# Dead-man switch for the cluster itself: the heartbeat CronJob pushes
-# {job="cluster-heartbeat"} every 5 minutes from inside the cluster, so 15
-# minutes of silence means the cluster (or its CronJob) is gone. Nothing local
-# can alert on that — the local Grafana goes down with the cluster.
+# Dead-man switch: heartbeat CronJob pushes every 5m; 15m silence means the cluster is gone.
 resource "grafana_rule_group" "watchdog" {
   name             = "watchdog"
   folder_uid       = grafana_folder.talos.uid

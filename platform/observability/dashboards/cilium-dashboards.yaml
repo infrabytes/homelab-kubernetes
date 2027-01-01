@@ -1,6 +1,5 @@
-# Cilium chart dashboards: the ConfigMaps come from infra/cluster/cilium.tf
-# (six of them, in kube-system); grafana-operator substitutes ${DS_PROMETHEUS}
-# literally, so the mapping needs the managed Prometheus datasource uid.
+# Cilium chart dashboards: ConfigMaps from infra/cluster/cilium.tf (six, in kube-system); grafana-operator substitutes
+# ${DS_PROMETHEUS} literally, so the mapping needs the managed Prometheus uid.
 ---
 apiVersion: grafana.integreatly.org/v1beta1
 kind: GrafanaDashboard
@@ -97,8 +96,7 @@ spec:
     - inputName: DS_PROMETHEUS
       datasourceName: victoriametrics
   variables:
-    # server-side reporter is the one with data, and the source workload is
-    # empty for cross-node traffic, so default to a view that renders.
+    # server-side reporter has the data, and the source workload is empty for cross-node traffic, so default to a view that renders.
     - name: reporter
       value: server
     - name: source_workload

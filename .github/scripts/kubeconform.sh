@@ -1,5 +1,5 @@
 #!/bin/bash
-# kubeconform over the datreeio CRD catalog; .kubeconform/<group> dirs are vendored schemas for external-secrets.io and kubebao.org.
+# kubeconform over datreeio CRDs; .kubeconform/<group> holds vendored schemas.
 set -euo pipefail
 command -v kubeconform >/dev/null 2>&1 || {
 	echo "kubeconform not found, please install it from https://github.com/yannh/kubeconform/releases/latest" >&2
@@ -7,7 +7,7 @@ command -v kubeconform >/dev/null 2>&1 || {
 }
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SCHEMA_DIR="$(realpath "$SCRIPT_DIR/../../.kubeconform")"
-# Cached between runs; the nightly warm wipe of the runner tree is the refresh.
+# Cached between runs; the nightly warm wipe of the runner tree refreshes it.
 KUBECONFORM_CACHE="${RUNNER_TOOL_CACHE:-$HOME/.cache}/kubeconform"
 mkdir -p "$KUBECONFORM_CACHE"
 

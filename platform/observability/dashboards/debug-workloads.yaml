@@ -1,13 +1,8 @@
-# Hand-authored triage dashboard: click cells for fieldConfig data links. The
-# Pod logs internal link needs internal.query (not panelsState.queries); without
-# it Grafana builds Explore URLs containing queries:[null]. It uses the row's
-# namespace and clicked pod value. ArgoCD apps are listed separately by their
-# destination namespace; pod and namespace names are not Application names.
-# To force the Grafana Operator to re-fetch the ConfigMap after edits, change
-# the GrafanaDashboard spec's resyncPeriod in tandem (alternate 1h / 59m).
-# Metadata annotations do not bump generation, and a periodic resync may replay
-# the last applied dashboard content. Targets remain raw selectors so metric
-# columns keep their names; counters are cumulative since boot.
+# Hand-authored triage dashboard: click cells for fieldConfig data links; Pod logs links need internal.query
+# (not panelsState.queries) or Explore URLs contain queries:[null]. ArgoCD apps are listed separately by destination
+# namespace; pod and namespace names are not Application names.
+# After edits, change the GrafanaDashboard spec's resyncPeriod in tandem (alternate 1h/59m): annotations do not bump generation,
+# and a periodic resync may replay the last applied content. Targets stay raw selectors; counters are cumulative since boot.
 ---
 apiVersion: v1
 kind: ConfigMap

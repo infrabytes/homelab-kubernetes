@@ -1,9 +1,4 @@
-# Gateway API CRDs: the subset needed by standalone Envoy Gateway on Talos.
-# Fetched from a pinned gateway-api release, embedded as a Talos controlplane
-# inline manifest (applied at bootstrap, before the Cilium manifest) and
-# converged by converge.tf so version bumps reach a running cluster. Fetching
-# each CRD individually keeps the machine config far smaller than the full
-# standard-install bundle.
+# Gateway API CRD subset for standalone Envoy Gateway; fetched individually to keep the inline manifest small.
 locals {
   gateway_api_crd_kinds = [
     "gatewayclasses",

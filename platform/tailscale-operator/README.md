@@ -1,37 +1,32 @@
-# tailscale-operator: Tailscale integration (tailnet proxy + API server proxy)
+# tailscale-operator
 
-Deploys the Tailscale Operator (chart `tailscale-operator` from
-`pkgs.tailscale.com/helmcharts`) with in-process API server proxy enabled.
+Tailscale Operator (chart `tailscale-operator`, `pkgs.tailscale.com/helmcharts`)
+with in-process API server proxy enabled.
 
 ## Prerequisites (Tailscale admin console)
 
-1. Enable MagicDNS and HTTPS certificates on the tailnet.
-2. Add tag owners: `tag:k8s-operator: ["autogroup:admin"]`,
+1. Enable MagicDNS and HTTPS certificates.
+2. Tag owners `tag:k8s-operator: ["autogroup:admin"]`,
    `tag:k8s: ["tag:k8s-operator"]`.
-3. Create an OAuth client with write scope for General/Services, Devices/Core,
-   Keys/Auth Keys (tagged `tag:k8s-operator`). Record the client ID and secret.
-4. Merge ACL `grants` permitting `tcp:443` to `tag:k8s-operator` (and `tag:k8s`
-   for the proxies).
+3. Create an OAuth client (write scope: General/Services, Devices/Core, Keys/Auth
+   Keys; tagged `tag:k8s-operator`); record ID and secret.
+4. ACL `grants` permitting `tcp:443` to `tag:k8s-operator` (and `tag:k8s`).
 
-## OAuth credentials flow
+## OAuth credentials
 
-The operator's OAuth credentials are stored in OpenBao at `secret/tailscale-operator`
-(keys: `client_id`, `client_secret`), written manually via `bao` CLI (see
-openbao README). ESO syncs them into the `operator-oauth` Secret in the
-`tailscale` namespace (creationPolicy: Owner).
-
-After the operator chart first deploys, the pod crash-loops until ESO creates
-the `operator-oauth` Secret — this is expected and self-heals within seconds.
+OpenBao `secret/tailscale-operator` (`client_id`, `client_secret`), written by
+hand via `bao` CLI (see openbao README); ESO syncs it into Secret `operator-oauth`
+in namespace `tailscale` (`creationPolicy: Owner`). The pod crash-loops until ESO
+creates that Secret after first deploy — expected, self-heals in seconds.
 
 ## Tailnet hostnames
 
-All exposure uses layer-7 `Ingress` resources (`ingressClassName: tailscale`):
-the operator runs Tailscale Serve in a proxy pod and auto-provisions the
-MagicDNS name + Let's Encrypt certificate declaratively — no Service
-annotations, no manual `tailscale serve`.
+Layer-7 `Ingress` only (`ingressClassName: tailscale`): the operator runs Tailscale
+Serve in a proxy pod and auto-provisions the MagicDNS name + Let's Encrypt cert —
+no Service annotations, no manual `tailscale serve`.
 
 - `tailscale-operator.<tailnet>.ts.net` — API server proxy for kubectl.
-- `headlamp.<tailnet>.ts.net` — Headlamp dashboard
+- `headlamp.<tailnet>.ts.net` — Headlamp
   (`platform/headlamp/tailnet-ingress.yaml` → `headlamp:80`).
 
 ## Gateway reachability (subnet router)
@@ -39,20 +34,17 @@ annotations, no manual `tailscale serve`.
 `connector.yaml` declares a `Connector` (`lan-subnet-router`, hostname
 `homelab-subnet-router`, tag `tag:k8s`) advertising **only the gateway VIPs
 `192.168.0.200/32` (Talos) and `192.168.0.23/32` (windrunner)** — never the LAN
-subnet. Remote browsers reach the gateways' LAN-only vhosts and the private
-SeaweedFS endpoints there; the Authentik issuer's public record goes through the
-windrunner public edge. Everything else on the LAN stays unreachable; the
-gateways' own HTTPS vhosts are, gated by the ACL grants below.
-The operator reconciles a proxy StatefulSet (`ts-lan-subnet-router-*`).
+subnet. Remote browsers reach the gateways' LAN-only vhosts and private SeaweedFS
+endpoints; the Authentik issuer's public record uses the windrunner public edge.
+Everything else on the LAN stays unreachable; gateway HTTPS vhosts are, gated by
+ACL grants below. Operator reconciles proxy StatefulSet `ts-lan-subnet-router-*`.
 
-One-time steps in the Tailscale admin console:
+One-time admin-console steps:
 
-1. Approve the advertised `192.168.0.200/32` and `192.168.0.23/32` routes
-   (Machines → `homelab-subnet-router` → route settings), or add an
-   `autoApprovers.routes` entry.
-2. Keep the ACL `grants` deliberate: `tcp:443` to `tag:k8s-operator`/`tag:k8s`
-   decides which identities get that path, and it is the only control point
-   (routes are IP prefixes — the ACL cannot filter by hostname).
+1. Approve advertised `192.168.0.200/32` and `192.168.0.23/32` (Machines →
+   `homelab-subnet-router` → route settings) or add `autoApprovers.routes`.
+2. Keep ACL `grants` deliberate: `tcp:443` to `tag:k8s-operator`/`tag:k8s` is the
+   only control point (routes are IP prefixes; ACL cannot filter hostnames).
 
 Verify from a tailnet device:
 
@@ -68,14 +60,16 @@ tailscale configure kubeconfig https://tailscale-operator.<tailnet>.ts.net
 kubectl get nodes
 ```
 
-The owner's Tailscale identity is bound to `cluster-admin` via the
-`ts-cluster-admin` ClusterRoleBinding in `rbac.yaml` in this folder.
+Owner's Tailscale identity is bound to `cluster-admin` via `ts-cluster-admin`
+ClusterRoleBinding in `rbac.yaml`.
 
 ## Files
 
 - `application.yaml` — ArgoCD Helm chart app (tailscale-operator 1.102.3,
   `apiServerProxyConfig.mode: "true"`).
 - `external-secret.yaml` — ESO ExternalSecret (`operator-oauth` from OpenBao).
-- `namespace.yaml` — `tailscale` namespace with `pod-security.kubernetes.io/enforce: privileged`
-  (proxy pods run privileged; Talos's default baseline PSA rejects them otherwise).
-- `connector.yaml` — subnet-router `Connector` advertising only the gateway VIPs `192.168.0.200/32` and `192.168.0.23/32`.
+- `namespace.yaml` — `tailscale` namespace,
+  `pod-security.kubernetes.io/enforce: privileged` (proxy pods are privileged;
+  Talos baseline PSA rejects them otherwise).
+- `connector.yaml` — subnet-router `Connector` advertising only
+  `192.168.0.200/32` and `192.168.0.23/32`.

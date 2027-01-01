@@ -1,8 +1,6 @@
-# LAN only: the A record points at the gateway L2 IP (RFC1918, unroutable
-# publicly); TLS terminates at the gateway's hubble-https listener.
-# The UI has no authentication of its own; SecurityPolicy hubble-ui in
-# security-policy.yaml gates every request through the authentik outpost
-# (authentik-outpost-hubble in platform/authentik serves /outpost.goauthentik.io on this host).
+# LAN only: the A record points at the gateway L2 IP; TLS terminates at the gateway.
+# The UI has no authentication; SecurityPolicy hubble-ui in security-policy.yaml gates it through the authentik outpost
+# (authentik-outpost-hubble serves /outpost.goauthentik.io).
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:

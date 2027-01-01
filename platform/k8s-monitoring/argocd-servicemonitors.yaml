@@ -1,7 +1,5 @@
-# ServiceMonitors for the argo-cd /metrics endpoints. Kept as raw manifests
-# because the argo-cd chart's serviceMonitor flags are gated on the
-# monitoring.coreos.com CRDs existing at install time (it is installed by
-# terraform in infra/addons, before the CRDs arrive).
+# ServiceMonitors for argo-cd /metrics: raw manifests because the argo-cd chart gates serviceMonitor flags on the CRDs
+# existing at install (Terraform installs it in infra/addons before the CRDs arrive).
 ---
 apiVersion: monitoring.coreos.com/v1
 kind: ServiceMonitor

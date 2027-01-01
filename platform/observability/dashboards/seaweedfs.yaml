@@ -1,6 +1,5 @@
-# SeaweedFS chart 4.58 dashboard (vendored). The chart's job matchers assumed separate
-# master/filer deployments; this cluster runs allInOne, so they are dropped.
-# Panels needing 4.49+ metrics or the disabled vector engine are pruned for the pinned 4.48 image.
+# SeaweedFS chart 4.58 dashboard (vendored): master/filer job matchers dropped (this cluster runs allInOne); panels needing
+# 4.49+ metrics or the vector engine pruned for the pinned 4.48 image.
 ---
 apiVersion: v1
 kind: ConfigMap

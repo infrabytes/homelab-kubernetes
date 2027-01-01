@@ -1,6 +1,4 @@
-# These providers talk to the Kubernetes API, so this root must only be run /
-# planned against a LIVE cluster (after infra/cluster has bootstrapped it and
-# written artifacts/kubeconfig). See README for the apply order.
+# Talks to the Kubernetes API: only plan/apply against a live cluster (after infra/cluster).
 provider "helm" {
   kubernetes = {
     config_path = var.kubeconfig_path

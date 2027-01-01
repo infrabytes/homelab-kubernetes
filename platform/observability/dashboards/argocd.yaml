@@ -1,5 +1,5 @@
-# Official ArgoCD example dashboard (argoproj/argo-cd examples/dashboard.json), pinned to the deployed
-# ArgoCD version; the argocd-*-metrics job names its panels use are what the ServiceMonitors already produce.
+# Official ArgoCD example dashboard (argoproj/argo-cd examples/dashboard.json), pinned to the deployed ArgoCD version;
+# its argocd-*-metrics job names match the ServiceMonitors.
 ---
 apiVersion: grafana.integreatly.org/v1beta1
 kind: GrafanaDashboard

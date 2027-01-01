@@ -1,5 +1,4 @@
-# Carries webhook events from the EventSource pod to the Sensor pod. One replica: the
-# stream is a hand-off buffer, not durable state worth losing a node over.
+# Carries webhook events from EventSource to Sensor; one replica, a hand-off buffer not worth losing a node over.
 apiVersion: argoproj.io/v1alpha1
 kind: EventBus
 metadata:
@@ -10,10 +9,8 @@ spec:
     # Resolves to the chart's pinned nats release (configs.jetstream.versions).
     version: latest
     replicas: 1
-    # Pinned here as well: the chart default (configs.jetstream.streamConfig) is merged
-    # in by the controller when the EventBus is first reconciled, so a later chart change
-    # does not reach an existing bus. Streams must have one replica on a single NATS node
-    # ("nats: replicas > 1 not supported in non-clustered mode").
+    # Pinned too: the controller merges the chart default only at first reconcile, so later chart changes never reach an existing bus.
+    # Streams must be single-replica on a non-clustered bus.
     streamConfig: |
       maxMsgs: 1000000
       maxAge: 72h

@@ -4,10 +4,10 @@ on:
   schedule:
     - cron: "0 5 * * *"
   workflow_dispatch:
-  # A merge stales every open PR behind branch protection's up-to-date rule; this trigger is what makes Renovate rebase them right after.
+  # A merge stales open PRs behind branch protection; rebase them immediately.
   push:
     branches: [main]
-  # The run that updates a branch leaves it waiting on CI; nothing else would merge it until the next scheduled tick.
+  # A pushed update waits on CI; nothing else merges it until the next tick.
   workflow_run:
     workflows: [pre-commit, PR Preview]
     types: [completed]
@@ -28,8 +28,8 @@ env:
 
 jobs:
   renovate:
-    # Ticking a dashboard or PR checkbox starts a run; the bots' own rewrites of those bodies must not, or every run would loop.
-    # push stays outside that guard: an automerge merge commit arrives with the App bot as pusher.
+    # Dashboard/PR checkbox ticks start a run; ignore bot edits to avoid a loop.
+    # push stays outside that guard: an automerge merge commit has the App bot as pusher.
     if: >-
       github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' ||
       (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
@@ -46,11 +46,8 @@ jobs:
         with:
           client-id: ${{ vars.RENOVATE_CLIENT_ID }}
           private-key: ${{ secrets.RENOVATE_APP_PRIVATE_KEY }}
-          # Explicit scope: without permission-* inputs the token would carry
-          # the installation's full permission set. Exactly the set the README
-          # documents for the App: contents/issues/pull-requests for updates
-          # and merges, statuses/checks for automerge gating, workflows for
-          # the action-pin bumps inside .github/workflows.
+          # Explicit scope: without permission-* inputs the token carries the installation's full permissions.
+          # contents/issues/pull-requests for updates+merges, statuses/checks for automerge, workflows for action pins.
           permission-contents: write
           permission-issues: write
           permission-pull-requests: write
@@ -61,11 +58,11 @@ jobs:
       - name: Run Renovate
         uses: renovatebot/github-action@6207c0d561960041bfbfef7521f6603c895b286a # v48.0.4
         with:
-          # App installation token: a GITHUB_TOKEN PR would not trigger pre-commit/preview, stalling automerge.
+          # App token: a GITHUB_TOKEN PR would not trigger pre-commit/preview, stalling automerge.
           token: ${{ steps.app-token.outputs.token }}
           renovate-version: ${{ env.RENOVATE_VERSION }}
         env:
           LOG_LEVEL: info
           RENOVATE_PLATFORM: github
-          # Env-only global config: renovate.json stays the repository config instead of doubling as global config.
+          # Env-only global config so renovate.json stays the repo config.
           RENOVATE_REPOSITORIES: ${{ github.repository }}

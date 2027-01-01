@@ -1,6 +1,5 @@
 #!/bin/sh
-# Idempotent windrunner setup for the proxmox-node-updates job; run as deschain
-# (ssh ican 'bash -s' < ansible/windrunner-setup.sh); the systemd step calls sudo.
+# Idempotent windrunner setup (ssh ican 'bash -s' < ansible/windrunner-setup.sh); systemd steps need sudo.
 set -eu
 
 REPO=~/homelab/homelab-kubernetes
@@ -11,7 +10,7 @@ ANSIBLE_CORE_VERSION=2.22.1
 
 mkdir -p "$BIN"
 
-# sops --version also advertises the latest release on its second line, so compare the first one.
+# sops --version advertises the latest release on line 2, so compare line 1.
 if [ ! -x "$BIN/sops" ] || [ "$("$BIN/sops" --version 2>/dev/null | head -1 | awk '{print $2}')" != "$SOPS_VERSION" ]; then
   curl -fsSL "https://github.com/getsops/sops/releases/download/v${SOPS_VERSION}/sops-v${SOPS_VERSION}.linux.amd64" -o "$BIN/.sops.new"
   chmod 700 "$BIN/.sops.new"

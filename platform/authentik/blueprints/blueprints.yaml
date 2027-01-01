@@ -186,9 +186,8 @@ data:
           identifiers:
             name: Default - Invalidation flow
           required: true
-      # The four consumers. Secrets are the ones the consumers already hold, mirrored from OpenBao
-      # by ESO. grant_types is explicit because the model default is empty and the authorize
-      # endpoint rejects a grant type the provider does not list.
+      # The four consumers. Secrets are mirrored from OpenBao by ESO; grant_types is explicit because the default is empty
+      # and the authorize endpoint rejects unlisted grant types.
       - model: authentik_providers_oauth2.oauth2provider
         identifiers:
           name: argocd
@@ -319,11 +318,9 @@ data:
           identifiers:
             name: Default - Invalidation flow
           required: true
-      # Apps that cannot speak OIDC. The reverse proxy still forwards the app traffic itself and
-      # only asks the outpost whether the browser session may pass, so internal_host stays empty
-      # (forward auth is exclusive with it) and external_host is the URL the app is served on.
-      # longhorn, cf2cnp and hubble are gated at the Talos Envoy Gateway (outpost-httproute.yaml + SecurityPolicies);
-      # atlantis and seaweedfs are gated by the windrunner Envoy Gateway SecurityPolicies via the Talos outpost Backend.
+      # Apps that cannot speak OIDC: the proxy forwards traffic and only asks the outpost whether the session may pass,
+      # so internal_host stays empty (exclusive with forward auth).
+      # longhorn/cf2cnp/hubble are gated at the Talos Envoy Gateway, atlantis/seaweedfs at the windrunner one.
       - model: authentik_providers_proxy.proxyprovider
         id: forward-longhorn
         identifiers:
@@ -399,9 +396,7 @@ data:
         attrs:
           name: SeaweedFS
           provider: !KeyOf forward-seaweedfs
-      # The embedded outpost runs inside the server pod (no extra workload, and no managed-outpost
-      # ServiceAccount/ClusterRole). This list is owned here: a provider attached in the admin UI is
-      # dropped on the next apply, like the user groups in users.yaml.
+      # The embedded outpost runs inside the server pod; this list is owned here, so a provider attached in the admin UI is dropped on next apply.
       - model: authentik_outposts.outpost
         identifiers:
           name: authentik Embedded Outpost

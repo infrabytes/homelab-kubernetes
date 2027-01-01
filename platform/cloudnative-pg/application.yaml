@@ -1,11 +1,6 @@
-# CloudNativePG operator (https://cloudnative-pg.io). Operator only; no
-# Cluster (database) resources yet. The chart's CRDs render as regular
-# manifests (templates/crds/crds.yaml); the Cluster (653KB) and OperatorConfig
-# (464KB) CRDs exceed the 256KB annotation limit of client-side apply, so the
-# app must sync with server-side apply (same as the prometheus-operator-crds app).
-# The operator self-generates its webhook certificates (cnpg-webhook-cert
-# secret); no cert-manager involvement. It runs non-root with seccomp and
-# dropped capabilities, so cnpg-system needs no privileged PSA label.
+# CloudNativePG operator only (no Clusters yet). The Cluster (653KB) and OperatorConfig (464KB) CRDs exceed the 256KB
+# client-side-apply limit, so server-side apply is required.
+# The operator self-generates its webhook certs (no cert-manager) and runs non-root with seccomp, so cnpg-system needs no privileged PSA label.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -20,8 +15,7 @@ spec:
       helm:
         releaseName: cloudnative-pg
         values: |
-          # 14d (2026-11-14..2026-11-28): mem p95 80.9Mi, peak 95.7Mi -> 128Mi/192Mi; request = p95
-          # rounded up to 64Mi (32Mi floor), limit = max(1.5x request, 1.25x peak); CPU requests only.
+          # Sizing 2026-11-14..2026-11-28 (14d): mem p95 80.9Mi, peak 95.7Mi -> 128Mi/192Mi; req = p95, limit = max(1.5x req, 1.25x peak); CPU requests only.
           resources:
             requests:
               cpu: 20m

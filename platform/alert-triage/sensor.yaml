@@ -1,6 +1,4 @@
-# Turns one firing Grafana notification into one SandboxClaim. The claim name is derived
-# from the alert fingerprint, so a repeat notification while that triage still exists is
-# rejected as AlreadyExists (logged) instead of stacking sandboxes.
+# One firing Grafana notification -> one SandboxClaim named from the alert fingerprint; a repeat while that claim exists is rejected as AlreadyExists.
 apiVersion: argoproj.io/v1alpha1
 kind: Sensor
 metadata:
@@ -46,8 +44,7 @@ spec:
                 warmPoolRef:
                   name: alert-triage
                 lifecycle:
-                  # Five minutes after the pod reaches Succeeded/Failed, the claim is
-                  # deleted and GCs the Sandbox (shutdownPolicy Delete).
+                  # Five minutes after Succeeded/Failed the claim is deleted, GCing the Sandbox (shutdownPolicy Delete).
                   ttlSecondsAfterFinished: 300
                   shutdownPolicy: Delete
                 env:
@@ -57,9 +54,7 @@ spec:
                     value: unknown
                   - name: ALERT_FP
                     value: unknown
-          # The webhook EventSource wraps the request as {"header": …, "body": <payload>,
-          # "metadata": …}, so every path starts at .Input.body (the sensor filter's
-          # `body.status` sees the same nesting).
+          # The webhook EventSource wraps the payload as {header, body, metadata}, so paths start at .Input.body (filter's body.status sees the same).
           parameters:
             - src:
                 dependencyName: alert

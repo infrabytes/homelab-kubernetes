@@ -1,7 +1,5 @@
-# Forward auth on the embedded outpost: the gated apps' own routes call
-# /outpost.goauthentik.io/auth/envoy for every request, and the outpost sends the browser here to
-# run the login flow. That flow (and its static assets) lives under the same prefix on the app's
-# hostname, so each host needs this unauthenticated route to the outpost before the app's rule.
+# Forward auth on the embedded outpost: gated apps call /outpost.goauthentik.io/auth/envoy, and the login flow lives under
+# the same prefix on the app's hostname, so each host needs this unauthenticated route before the app's rule.
 # One route per host: a Gateway listener pins exactly one hostname.
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute

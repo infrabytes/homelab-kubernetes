@@ -18,8 +18,7 @@ resource "helm_release" "argo_cd" {
   values = [
     yamlencode({
       fullnameOverride = "argocd"
-      # The issuer name is a LAN-only override that cluster DNS does not know, so
-      # pin it to the VIP for the server's discovery, JWKS and token calls.
+      # Cluster DNS does not know the LAN-only issuer; pin it to the VIP.
       global = {
         hostAliases = [
           {
@@ -32,9 +31,7 @@ resource "helm_release" "argo_cd" {
         service = { type = "ClusterIP" }
         ingress = { enabled = false }
         metrics = { enabled = true }
-        # Re-derived 2026-09-16..10-22 (36d retained, local VictoriaMetrics): p95 124.9Mi
-        # → 128Mi request; limit = max(1.5x request 192Mi, 1.25x peak 203.3Mi) = 256Mi.
-        # The 192Mi/288Mi it replaces came from a 2-day window.
+        # 2026-09-16..10-22 (36d retained): p95 124.9Mi → 128Mi; limit max(1.5x, 1.25x peak 203.3Mi) = 256Mi.
         resources = {
           requests = { cpu = "10m", memory = "128Mi" }
           limits   = { memory = "256Mi" }
@@ -43,25 +40,18 @@ resource "helm_release" "argo_cd" {
       applicationSet = {
         enabled = true
         metrics = { enabled = true }
-        # Re-derived 2026-09-16..10-22 (36d retained): p95 132.8Mi → 192Mi request (the old
-        # 128Mi sat below its own p95); the 255.7Mi peak sat at 0.999 of the old 256Mi limit,
-        # so limit = 1.25x peak = 320Mi. Retires the 2026-09-24 escalation.
+        # 2026-09-16..10-22 (36d retained): p95 132.8Mi → 192Mi; limit 1.25x peak 255.7Mi = 320Mi.
         resources = {
           requests = { cpu = "10m", memory = "192Mi" }
           limits   = { memory = "320Mi" }
         }
       }
-      # Expose the /metrics endpoints as Services so the k8s-monitoring
-      # ServiceMonitors in platform/k8s-monitoring can scrape them.
+      # Metrics Services for the k8s-monitoring ServiceMonitors.
       controller = {
         metrics = { enabled = true }
-        # cpu p95 136m, memory p95 704.4Mi over 2026-09-16..10-22 (36d retained); 44 apps
-        # lifted the steady memory p95 to ~840Mi (30d retained), hence the 1Gi request.
-        # The limit cannot be derived from history — the series is censored by it:
-        # fleet-wide sync bursts OOMKilled the controller at 1152Mi (2026-10-24, 18 apps in
-        # 30s) and at 2Gi (2026-10-25, all 44 apps re-synced on one revision; the 30s
-        # cadvisor scrape peaked at 2047Mi, the real spike falls between scrapes). 3Gi is
-        # a dated escalation; re-measure 2026-11-08.
+        # 2026-09-16..10-22 (36d retained): cpu p95 136m, memory p95 704.4Mi, ~840Mi once 44 apps synced → 1Gi request.
+        # Limit cannot be derived from history (series censored by it): 1152Mi OOM 2026-10-24, 2Gi OOM 2026-10-25 on the 44-app resync
+        # (30s scrape peaked 2047Mi; the real spike falls between scrapes). 3Gi is a dated escalation; re-measure 2026-11-08.
         resources = {
           requests = { cpu = "140m", memory = "1Gi" }
           limits   = { memory = "3Gi" }
@@ -69,23 +59,16 @@ resource "helm_release" "argo_cd" {
       }
       repoServer = {
         metrics = { enabled = true }
-        # Re-derived 2026-09-16..10-22 (36d retained): steady p95 136.7Mi → 192Mi request and
-        # cpu p95 88m → 90m; the 518.6Mi peak is the full-fleet render burst (minutes, not
-        # steady state), so the limit stays on it: 1.25x = 648Mi → 704Mi.
+        # 2026-09-16..10-22 (36d retained): cpu p95 88m → 90m, memory p95 136.7Mi → 192Mi; limit 1.25x peak 518.6Mi = 704Mi.
         resources = {
           requests = { cpu = "90m", memory = "192Mi" }
           limits   = { memory = "704Mi" }
         }
       }
-      # Embedded Dex stays off: ArgoCD logs in directly against Authentik. With
-      # dex.config set its verifier rewrites the JWKS fetch to Dex (upstream bug),
-      # so Authentik ID tokens fail the signature check on Dex's keys.
+      # Embedded Dex off: ArgoCD logs in via Authentik directly; dex.config makes its verifier rewrite the JWKS fetch to Dex (upstream bug).
       dex = { enabled = false }
       notifications = {
-        # Re-derived 2026-09-16..10-22 (36d retained, local VictoriaMetrics): the working
-        # set is dominated by page cache (RSS flat at ~29Mi), so a cache-warm pod holds
-        # p95 58.1Mi and peaked at 63.7Mi — 0.995 of the old 64Mi limit, which the
-        # RSS-derived 32Mi/64Mi under-sized. Limit = max(1.5x request, 1.25x peak 79.6Mi).
+        # 2026-09-16..10-22 (36d retained): page-cache-heavy p95 58.1Mi, peak 63.7Mi → 128Mi/192Mi.
         resources = {
           requests = { cpu = "10m", memory = "128Mi" }
           limits   = { memory = "192Mi" }
@@ -104,22 +87,16 @@ resource "helm_release" "argo_cd" {
         cm = merge(
           {
             url = "https://argocd.icaninto.space"
-            # Local service account for the Terraform argocd provider
-            # (infra/argocd-config). apiKey capability only (no login), so
-            # the login page stays SSO-only.
+            # Local SA for the Terraform argocd provider (apiKey only, no login).
             "accounts.tf-bot" = "apiKey"
-            # Cap unauthenticated webhook request bodies (DDoS hardening;
-            # default 50MB, GitHub push events stay far below 1MB).
+            # Cap unauthenticated webhook bodies (default 50MB; GitHub events stay <1MB).
             "webhook.maxPayloadSizeMB" = "1"
           },
-          # SSO-only login: disable the local admin account once the tf-bot
-          # token exists (empty token = still bootstrapping with admin creds).
+          # SSO-only login once the tf-bot token exists.
           var.argocd_tf_token != "" ? {
             "admin.enabled" = "false"
           } : {},
-          # SSO login (direct Authentik OIDC, no embedded Dex); the issuer keeps
-          # the trailing slash Authentik emits, and clientSecret comes from
-          # argocd-secret via the chart's secret.extra.
+          # Direct Authentik OIDC (no Dex); issuer keeps its trailing slash, secret from argocd-secret.
           {
             "oidc.config" = <<-EOT
               name: Authentik
@@ -132,13 +109,10 @@ resource "helm_release" "argo_cd" {
           },
         )
         secret = {
-          createSecret = true
-          # Stable hash from state
+          createSecret                   = true
           argocdServerAdminPassword      = terraform_data.argocd_admin_password_bcrypt.output
           argocdServerAdminPasswordMtime = "2026-08-08T00:00:00Z"
-          # The webhook secret is optional (empty while bootstrapping): it makes
-          # the API server verify GitHub webhook signatures (X-Hub-Signature-256).
-          # The Authentik OIDC secret is unconditional: oidc.config names it.
+          # Webhook secret optional until set (enables X-Hub-Signature-256); OIDC secret required.
           extra = merge(
             var.argocd_webhook_secret != "" ? {
               "webhook.github.secret" = var.argocd_webhook_secret
@@ -148,10 +122,7 @@ resource "helm_release" "argo_cd" {
             }
           )
         }
-        # RBAC comes from env.hcl (`addons.argocd_rbac`): policy.default,
-        # OIDC scopes, and the policy.csv lines. Only the mandatory tf-bot
-        # service-account policy is fixed here: the argocd-config provider
-        # needs it to authenticate, so it must survive any env.hcl edit.
+        # RBAC from env.hcl; the tf-bot policy line is always prepended (provider auth must survive edits).
         rbac = var.argocd_rbac != null ? {
           "policy.default" = var.argocd_rbac.policy_default
           "policy.csv"     = join("\n", compact(concat(["p, tf-bot, *, *, *, allow"], var.argocd_rbac.policy_csv)))
@@ -202,9 +173,7 @@ resource "kubernetes_namespace_v1" "openbao" {
   metadata { name = "openbao" }
 }
 
-# OIDC client credentials for the OpenBao oidc auth method (Authentik provider
-# "openbao"). The OpenBaoCluster's self-init feeds auth/oidc/config from it via
-# dataFrom — the CR/etcd never sees the secret.
+# OIDC creds for OpenBao's oidc auth; OpenBaoCluster self-init reads it via dataFrom.
 resource "kubernetes_secret_v1" "openbao_oidc" {
   metadata {
     name      = "openbao-oidc"
@@ -220,8 +189,7 @@ resource "kubernetes_namespace_v1" "headlamp" {
   metadata { name = "headlamp" }
 }
 
-# Headlamp's envFrom source (wired via config.oidc.externalSecret in
-# platform/headlamp/application.yaml): the keys become the -oidc-* args.
+# Headlamp's envFrom source (config.oidc.externalSecret in platform/headlamp/application.yaml).
 resource "kubernetes_secret_v1" "headlamp_oidc" {
   metadata {
     name      = "headlamp-oidc"
@@ -244,8 +212,7 @@ resource "kubernetes_namespace_v1" "k8s_monitoring" {
   }
 }
 
-# Loki credentials for the cluster-heartbeat CronJob, the only remaining
-# consumer in this namespace (the prometheus-* keys went with the Alloy repoint).
+# Loki credentials for the cluster-heartbeat CronJob.
 resource "kubernetes_secret_v1" "grafana_cloud_credentials" {
   metadata {
     name      = "alloy-secrets"
@@ -265,16 +232,12 @@ resource "kubernetes_namespace_v1" "arc_runners" {
   metadata { name = "arc-runners" }
 }
 
-# Terraform owns the alert-triage namespace: the webhook token Secret must exist before
-# the ArgoCD sync of platform/alert-triage can start the EventSource (same reasoning as
-# the observability namespace below).
+# Terraform owns this namespace so the webhook Secret exists before ArgoCD syncs the EventSource.
 resource "kubernetes_namespace_v1" "alert_triage" {
   metadata { name = "alert-triage" }
 }
 
-# Bearer token the Grafana contact point sends to the Argo Events webhook EventSource.
-# Two copies because a Grafana contact point can only read Secrets in its own namespace;
-# the observability copy lives in grafana-notification-secrets below.
+# Bearer token for the Argo Events webhook EventSource; observability copy is below.
 resource "kubernetes_secret_v1" "alert_triage_webhook" {
   metadata {
     name      = "alert-triage-webhook"
@@ -285,9 +248,7 @@ resource "kubernetes_secret_v1" "alert_triage_webhook" {
   }
 }
 
-# Terraform owns the observability namespace (like openbao): on a cold bootstrap this unit
-# runs before ArgoCD exists, so an ArgoCD-owned namespace would fail the apply.
-# Keep the import block: without it a re-apply fails on the already-existing namespace.
+# Terraform-owned (cold bootstrap runs before ArgoCD); keep the import block.
 import {
   to = kubernetes_namespace_v1.observability
   id = "observability"
@@ -297,10 +258,7 @@ resource "kubernetes_namespace_v1" "observability" {
   metadata { name = "observability" }
 }
 
-# Local Grafana (platform/observability/grafana.yaml). The admin/OAuth data keys
-# match the env vars the Grafana CR injects; grafana-operator reads them back
-# from the live Deployment for its own API client. The notification Secrets are
-# read by the contact point's valuesFrom instead.
+# Local Grafana secrets (platform/observability/grafana.yaml); keys match the env vars the Grafana CR injects.
 import {
   to = kubernetes_secret_v1.grafana_admin_credentials
   id = "observability/grafana-admin-credentials"
@@ -348,10 +306,7 @@ resource "kubernetes_secret_v1" "grafana_notification_secrets" {
   }
 }
 
-# Read-only Grafana MCP server (platform/grafana-mcp): the Viewer
-# service-account token it uses for Grafana, plus the caller bearer token that
-# guards its LAN route. Terraform-owned (not ESO) so the Secret exists before
-# the ArgoCD-managed app first syncs.
+# Grafana MCP creds; Terraform-owned so the Secret exists before the app's first sync.
 resource "kubernetes_secret_v1" "grafana_mcp_credentials" {
   metadata {
     name      = "grafana-mcp-credentials"
@@ -363,8 +318,7 @@ resource "kubernetes_secret_v1" "grafana_mcp_credentials" {
   }
 }
 
-# Read-only GitHub PAT for the Grafana GitHub data source that the runner
-# dashboard links runs through (platform/observability/grafana-github-datasource.yaml).
+# Read-only GitHub PAT for the Grafana GitHub data source.
 resource "kubernetes_secret_v1" "grafana_github_token" {
   metadata {
     name      = "grafana-github-token"
@@ -375,7 +329,7 @@ resource "kubernetes_secret_v1" "grafana_github_token" {
   }
 }
 
-# Terraform-owned so the exporter pod starts only after its config Secret exists.
+# Terraform-owned so the exporter starts only after its config Secret exists.
 resource "kubernetes_secret_v1" "pve_exporter_config" {
   metadata {
     name      = "pve-exporter-config"

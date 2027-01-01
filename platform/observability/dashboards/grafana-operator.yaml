@@ -1,6 +1,5 @@
-# grafana-operator chart 5.26.0 dashboard (vendored, files/dashboard.json).
-# KSM queries point at the k8s-monitoring namespace and job; the chart default is monitoring-system/monitoring.
-# Cluster/job variables query the operator scrape job instead of the absent apiserver job.
+# grafana-operator chart 5.26.0 dashboard (vendored). KSM queries point at the k8s-monitoring namespace/job;
+# cluster/job variables query the operator scrape job instead of the absent apiserver job.
 ---
 apiVersion: v1
 kind: ConfigMap

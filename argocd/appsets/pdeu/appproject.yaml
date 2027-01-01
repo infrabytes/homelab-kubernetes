@@ -13,12 +13,10 @@ spec:
     - name: in-cluster
       server: https://kubernetes.default.svc
       namespace: pdeu
-  # Allow every *namespaced* resource …
+  # All namespaced resources (cluster-scoped excluded); RBAC stays out: ArgoCD applies as cluster-admin.
   namespaceResourceWhitelist:
     - group: "*"
       kind: "*"
-  # … which also denies every *cluster-scoped* resource.
-  # RBAC stays out: ArgoCD applies as cluster-admin, so a RoleBinding here would escalate.
   namespaceResourceBlacklist:
     - group: rbac.authorization.k8s.io
       kind: Role

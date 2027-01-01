@@ -15,8 +15,7 @@ resource "talos_image_factory_schematic" "node" {
           var.talos_maintenance_device,
           try(each.value.dns_servers[0], ""),
         ),
-        # console on the serial device so maintenance/install logs are visible
-        # via `qm terminal <vmid>` on the Proxmox host.
+        # Serial console for maintenance/install logs via `qm terminal <vmid>`.
         "console=ttyS0",
       ]
     }

@@ -18,9 +18,8 @@ spec:
           grafanaDashboard:
             enabled: false
 
-          # Chart bug workaround: the liveness/readiness/startup probes query the relay
-          # by its bare name ("hubble-relay:80"), which only resolves inside the
-          # relay's own namespace. Alias it here via ExternalName so the probes work.
+          # Chart bug workaround: probes query the relay by bare name ("hubble-relay:80"), which only resolves in the relay's namespace;
+          # ExternalName alias fixes it.
           extraManifests:
             - apiVersion: v1
               kind: Service
@@ -31,9 +30,7 @@ spec:
                 type: ExternalName
                 externalName: hubble-relay.kube-system.svc.cluster.local
 
-          # Main container: quay.io/cilium/hubble runs as root (no non-root USER in
-          # the image), so runAsNonRoot stays false; harden everything else that
-          # still works as root. The CLI needs no writable config for `observe`.
+          # quay.io/cilium/hubble runs as root (no non-root USER), so runAsNonRoot stays false; harden the rest.
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
@@ -45,10 +42,8 @@ spec:
             seccompProfile:
               type: RuntimeDefault
 
-          # The chart's observer ships only DROPPED flows (--verdict DROPPED): still the
-          # right volume/noise trade-off now that the local Loki has no budget.
-          # Sizing baseline 2026-08-27..09-10 (Grafana Cloud, 13d22h): memory request = p95
-          # rounded up to 64Mi (32Mi floor), limit = max(1.5x request, 1.25x peak); CPU requests only.
+          # The chart's observer ships only DROPPED flows (local Loki has no budget for more).
+          # Sizing 2026-08-27..09-10 (Grafana Cloud, 13d22h): req = p95 -> 64Mi, limit = max(1.5x req, 1.25x peak); CPU requests only.
           resources:
             requests:
               cpu: 20m
@@ -61,12 +56,10 @@ spec:
             securityContext:
               seccompProfile:
                 type: RuntimeDefault
-            # The chart's route takes no filters; the authentik SecurityPolicy lives in
-            # security-policy.yaml, so cf2cnp-httproute.yaml owns the route instead.
+            # Chart route takes no filters; the authentik SecurityPolicy lives in security-policy.yaml, so cf2cnp-httproute.yaml owns the route.
             httpRoute:
               enabled: false
-            # Sizing baseline 2026-08-27..09-10 (Grafana Cloud, 13d22h): memory request = p95
-            # rounded up to 64Mi (32Mi floor), limit = max(1.5x request, 1.25x peak); CPU requests only.
+            # Sizing 2026-08-27..09-10 (Grafana Cloud, 13d22h): req = p95 -> 64Mi, limit = max(1.5x req, 1.25x peak); CPU requests only.
             resources:
               requests:
                 cpu: 10m

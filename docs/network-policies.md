@@ -1,76 +1,72 @@
 # NetworkPolicies
 
-Supplemental network policies that chart values cannot express, plus the
-per-namespace ingress default-denies that make the charts' port-scoped allows
-binding.
+Supplemental policies chart values cannot express, plus per-namespace
+ingress default-denies making chart port-scoped allows binding.
 
 ## Posture
 
-Every covered namespace ends up with:
+Every covered namespace gets:
 
-1. its chart's own network policies, enabled through the chart's values;
-2. a committed `default-deny-ingress` NetworkPolicy (`podSelector: {}`,
-   `policyTypes: [Ingress]`); that is what makes the chart's port list binding,
-   since undeclared ports are otherwise reachable from any source;
-3. egress restricted per pod from observed flows: chart values where they exist,
-   Cilium policies only for edges a plain NetworkPolicy cannot name;
-4. hand-written supplements next to their component (`platform/<component>/`),
-   one policy per file, for anything the chart's values cannot express.
+1. chart network policies via chart values;
+2. committed `default-deny-ingress` NetworkPolicy (`podSelector: {}`,
+   `policyTypes: [Ingress]`), making the chart's port list binding (undeclared
+   ports are otherwise reachable from any source);
+3. per-pod egress from observed flows: chart values where they exist, Cilium
+   only for edges plain NetworkPolicy cannot name;
+4. supplements beside their component (`platform/<component>/`), one per file,
+   for what chart values cannot express.
 
 ## Verified rules
 
-**Policies match the post-DNAT pod and port, in both directions.** For traffic to
-a Service, ingress *and* egress rules are evaluated against the backend pod and
-its container port, never the Service's frontend port. An egress rule toward a
-Service must therefore allow its `targetPort`, and a named port resolves against
-the destination pod's container ports. Example: the `kubernetes` Service
-advertises 443, yet API traffic has to be allowed on 6443.
+**Policies match post-DNAT pod and port, both directions.** Traffic to a
+Service matches the backend pod + container port, never the Service frontend
+port; egress toward a Service must allow its `targetPort`, named ports resolve
+against destination pod container ports. Example: `kubernetes` Service
+advertises 443; API traffic must allow 6443.
 
-**The standalone Envoy Gateway proxy pods are peers in the datapath, not the gateway VIP.** On Talos Envoy Gateway runs two proxy pods in `envoy-gateway-system`, selected by
+**Standalone Envoy Gateway proxy pods are datapath peers, not the gateway VIP.**
+On Talos: two proxy pods in `envoy-gateway-system`, selected by
 `gateway.envoyproxy.io/owning-gateway-name: homelab` and
-`gateway.envoyproxy.io/owning-gateway-namespace: gateway`; the Gateway Service is a Cilium
-LB-IPAM `LoadBalancer` (192.168.0.200) in front of them:
+`gateway.envoyproxy.io/owning-gateway-namespace: gateway`; Gateway Service is a
+Cilium LB-IPAM `LoadBalancer` (192.168.0.200) in front:
 
-- rules with a `from` selector must select those pods (see
-  `*-allow-gateway-ingress.yaml`), not the old Cilium host-network `ingress` or
-  `remote-node` entities;
-- `ext_authz` checks dial the backend Service's pod IPs directly, so policies must allow all
-  Envoy replicas, not just the one on the client's node. A selector missing a replica drops
-  half of the checks; Envoy Gateway fails closed with a 5-second timeout and then a 403;
-- for a request going *through* the Gateway, the client's egress policy is enforced against the
-  HTTPRoute's backend pod and pod port, so rules aimed at the VIP or the node are inert. What
-  keeps the Authentik UI reachable is the authentik server pod on 9000
-  (`authentik-allow-gateway-ingress.yaml`);
-- a pod that *calls out* through the Gateway (Headlamp, OpenBao fetching the Authentik issuer) is
-  authorized against the backend pod's identity, and only a Cilium rule matching those pods
-  works: a plain NetworkPolicy on the backend pods, a `toCIDR` on the VIP and
-  `toEntities: [ingress]` are each denied with envoy's 403 `Access denied`
-  (`headlamp-allow-authentik-egress.yaml`, `openbao-allow-authentik-egress.yaml`).
+- `from` selectors must select those pods (`*-allow-gateway-ingress.yaml`), not
+  Cilium host-network `ingress`/`remote-node` entities;
+- `ext_authz` dials backend Service pod IPs directly: allow all Envoy replicas,
+  not just the client node's; a missing replica drops half the checks, Envoy
+  Gateway fails closed (5s timeout, then 403);
+- through the Gateway, client egress policy applies to the HTTPRoute backend
+  pod/port; VIP- or node-targeted rules are inert. Authentik UI reachability:
+  the authentik server pod on 9000 (`authentik-allow-gateway-ingress.yaml`);
+- a pod calling out through the Gateway (Headlamp, OpenBao fetching the
+  Authentik issuer) is authorized against backend pod identity; only a Cilium
+  rule matching those pods works. Plain NetworkPolicy on backend pods, VIP
+  `toCIDR` and `toEntities: [ingress]` each get envoy 403 `Access denied`
+  (`headlamp-allow-authentik-egress.yaml`,
+  `openbao-allow-authentik-egress.yaml`).
 
-**Kubelet probes need no allow.** Cilium adds an automatic
-`Allow Ingress reserved:host ANY` entry to every endpoint, so a default-deny
-cannot break liveness or readiness checks.
+**Kubelet probes need no allow.** Cilium auto-adds
+`Allow Ingress reserved:host ANY` to every endpoint; default-deny cannot break
+liveness/readiness checks.
 
-**Chart ingress rules select pods, not identities.** A rule like
-`from: [{namespaceSelector: {}}]` reads as "allow everything" but only matches
-*pods in namespaces*; it cannot match host-network peers such as the Gateway.
-Port-scoped rules (ports, no `from`) are the ones that keep API-server and
-gateway traffic working; see the cert-manager and external-secrets policies.
+**Chart ingress rules select pods, not identities.**
+`from: [{namespaceSelector: {}}]` reads as "allow everything" but matches only
+pods in namespaces, not host-network peers like the Gateway. Port-scoped rules
+(ports, no `from`) keep API-server/gateway traffic working; see cert-manager and
+external-secrets policies.
 
 ## Conventions
 
-- One file per policy. Supplements are named `<workload>-allow-<what>.yaml`; the
-  namespace default-deny is `<namespace>-default-deny-ingress.yaml` with the
-  object name `default-deny-ingress`.
-- Policies here are **additive**: Kubernetes NetworkPolicies union, so a narrow
-  allow supplements chart-rendered policies instead of restating them.
-- Each file names the chart it supplements and why that chart's values could not
-  express the rule.
-- Reach for a CiliumNetworkPolicy only when the rule needs
-  `toEntities`/`fromEntities` (`kube-apiserver`, `host`, `remote-node`,
-  `ingress`), or when its peer is reached through the Gateway (a pod selector
-  there only matches as a Cilium identity rule); other namespace and pod
-  selectors with ports belong in a plain NetworkPolicy.
+- One file per policy. Supplements `<workload>-allow-<what>.yaml`; namespace
+  default-deny `<namespace>-default-deny-ingress.yaml`, object name
+  `default-deny-ingress`.
+- Additive: network policies union, so a narrow allow supplements
+  chart-rendered policies instead of restating them.
+- Each file names its chart and why chart values could not express the rule.
+- CiliumNetworkPolicy only for `toEntities`/`fromEntities` (`kube-apiserver`,
+  `host`, `remote-node`, `ingress`) or a Gateway-reached peer (pod selector
+  there matches only as Cilium identity rule); other namespace/pod selectors
+  with ports belong in plain NetworkPolicy.
 
 ## Covered namespaces (phase 1)
 
@@ -78,43 +74,39 @@ gateway traffic working; see the cert-manager and external-secrets policies.
 | --- | --- | --- |
 | `cert-manager` | controller, webhook and cainjector `networkPolicy` | `cert-manager-default-deny-ingress.yaml` |
 | `external-secrets` | controller, webhook and cert-controller `networkPolicy`: DNS, OpenBao 8200 | `external-secrets-allow-apiserver-egress.yaml`, `external-secrets-default-deny-ingress.yaml` |
-| `openbao` | `server.networkPolicy`: DNS, raft 8201 | `openbao-allow-apiserver-egress.yaml`, `openbao-allow-authentik-egress.yaml` (Cilium: the identity rule to the Authentik server pods on 9000, without which the Gateway denies the issuer with 403), `openbao-allow-gateway-ingress.yaml`, `openbao-default-deny-ingress.yaml` |
-| `headlamp` | — (the chart has no `networkPolicy` values) | `headlamp-default-deny-ingress.yaml`, `headlamp-allow-gateway-ingress.yaml`, `headlamp-allow-tailnet-ingress.yaml`, `headlamp-allow-egress.yaml` (DNS + the issuer's gateway VIP on 443), `headlamp-allow-authentik-egress.yaml` (Cilium: the identity rule to the Authentik server pods on 9000, without which the Gateway denies the issuer with 403), `headlamp-allow-apiserver-egress.yaml` |
+| `openbao` | `server.networkPolicy`: DNS, raft 8201 | `openbao-allow-apiserver-egress.yaml`, `openbao-allow-authentik-egress.yaml` (Cilium: identity rule to Authentik server pods on 9000, else Gateway denies issuer 403), `openbao-allow-gateway-ingress.yaml`, `openbao-default-deny-ingress.yaml` |
+| `headlamp` | — (no chart `networkPolicy` values) | `headlamp-default-deny-ingress.yaml`, `headlamp-allow-gateway-ingress.yaml`, `headlamp-allow-tailnet-ingress.yaml`, `headlamp-allow-egress.yaml` (DNS + issuer's gateway VIP on 443), `headlamp-allow-authentik-egress.yaml` (Cilium: identity rule to Authentik server pods on 9000, else Gateway denies issuer 403), `headlamp-allow-apiserver-egress.yaml` |
 | `hubble-observer` | `ciliumNetworkPolicy`: relay egress, cf2cnp ingress from cluster/world | `hubble-observer-allow-relay-egress.yaml`, `hubble-observer-allow-dns-egress.yaml`, `hubble-observer-cf2cnp-allow-envoy-ingress.yaml`, `hubble-observer-default-deny-ingress.yaml` |
 | `longhorn-system` | longhorn's internal policies (`restrictInternalTraffic`) | `longhorn-manager-allow-metrics.yaml` |
-| `alert-triage` | — (Argo Events renders no policies; the sandbox pods get a controller-managed policy from their `SandboxTemplate.spec.networkPolicy`: DNS, `grafana-mcp` 8000, Loki 3100 for the gates/memory, API server 6443, internet 443 for npm, models, Discord and GitHub; the breaking-change sandbox gets DNS and 443 only) | `alert-triage-default-deny-ingress.yaml`, `alert-triage-eventsource-allow-grafana-ingress.yaml`, `alert-triage-eventbus-allow-clients-ingress.yaml`, `alert-triage-eventsource-allow-egress.yaml`, `alert-triage-sensor-allow-egress.yaml`, `alert-triage-sensor-allow-apiserver-egress.yaml` (Cilium, API-server entity), `alert-triage-allow-monitoring-ingress.yaml` |
-| `authentik` | — (the chart has no `networkPolicy` values) | `authentik-allow-gateway-ingress.yaml` (Cilium, Envoy proxy pod selector → 9000, which also carries the forward-auth checks for the gated UIs and their `/outpost.goauthentik.io` flow paths), `authentik-allow-metrics.yaml` (Alloy → 9300), `authentik-allow-egress.yaml` (Cilium: DNS, the in-namespace Postgres 5432, SMTP submission 587/465/2525, API server 443/6443 for the outpost controller) |
+| `alert-triage` | — (Argo Events renders none; sandbox pods get controller-managed `SandboxTemplate.spec.networkPolicy`: DNS, `grafana-mcp` 8000, Loki 3100 for gates/memory, API server 6443, internet 443 (npm, models, Discord, GitHub); breaking-change sandbox: DNS + 443 only) | `alert-triage-default-deny-ingress.yaml`, `alert-triage-eventsource-allow-grafana-ingress.yaml`, `alert-triage-eventbus-allow-clients-ingress.yaml`, `alert-triage-eventsource-allow-egress.yaml`, `alert-triage-sensor-allow-egress.yaml`, `alert-triage-sensor-allow-apiserver-egress.yaml` (Cilium, API-server entity), `alert-triage-allow-monitoring-ingress.yaml` |
+| `authentik` | — (no chart `networkPolicy` values) | `authentik-allow-gateway-ingress.yaml` (Cilium, Envoy proxy pod selector → 9000, also forward-auth checks for gated UIs + `/outpost.goauthentik.io` flow paths), `authentik-allow-metrics.yaml` (Alloy → 9300), `authentik-allow-egress.yaml` (Cilium: DNS, in-namespace Postgres 5432, SMTP submission 587/465/2525, API server 443/6443 for outpost controller) |
 
 Known gaps inside covered namespaces:
 
-- cert-manager's one-shot `startupapicheck` hook Job has no network-policy
-  values and is not selected by the chart's podSelectors.
-- `alert-triage`'s EventBus has no egress policy (NATS needs none) and the
-  controller pod has no egress restriction yet; only the EventSource and Sensor
-  are locked down, because their edges were known up front rather than audited.
+- cert-manager's one-shot `startupapicheck` hook Job: no network-policy values,
+  not selected by the chart's podSelectors.
+- `alert-triage` EventBus: no egress policy (NATS needs none); controller pod
+  egress unrestricted yet. Only EventSource/Sensor locked down (edges known up
+  front, not audited).
 - Ingress stays source-unrestricted on declared ports by design; tightening
-  it needs `fromEntities` for API-server and Gateway traffic and is a later
-  phase.
+  needs `fromEntities` for API-server/Gateway traffic, a later phase.
 - `authentik` has no namespace-wide `default-deny-ingress`: its policies select
-  the authentik pods, so the CloudNativePG instance sharing the namespace keeps
-  its operator, backup and S3 edges, which are not modelled yet. Add the
-  namespace deny together with those CNPG edges.
+  the authentik pods, so shared-namespace CloudNativePG keeps operator, backup
+  and S3 edges (not modelled yet). Add the namespace deny with those CNPG edges.
 
 ## Phase 2 backlog
 
-- Rung 2, chart-value workloads: `external-dns`, the k8s-monitoring stack
-  (`alloy-metrics` — including its static scrape of the PVE hosts'
-  node_exporter on 192.168.0.11-14:9100 — `alloy-logs`,
-  `kube-state-metrics`, `node-exporter`),
-  `spegel`, both ARC charts, longhorn's manager and CSI metrics edges.
-- Rung 3, raw manifests: `metrics-server`, `kubelet-serving-cert-approver`, and
-  `kube-system` (cilium, coredns, hubble-relay, hubble-ui, the Gateway's envoy).
-- Rung 4: a `CiliumClusterwideNetworkPolicy` default-deny.
-- `argocd`: tighten `argocd-server`'s allow-all ingress and restrict the
-  repo-server's egress. That needs `global.networkPolicy.create: false` plus
-  per-component re-enables in `infra/addons/main.tf`, then a manual
-  `terragrunt apply`. That is why it is not part of phase 1.
+- Rung 2, chart-value workloads: `external-dns`, k8s-monitoring stack
+  (`alloy-metrics` — including static scrape of PVE hosts' node_exporter on
+  192.168.0.11-14:9100 — `alloy-logs`, `kube-state-metrics`, `node-exporter`),
+  `spegel`, both ARC charts, longhorn manager + CSI metrics edges.
+- Rung 3, raw manifests: `metrics-server`, `kubelet-serving-cert-approver`,
+  `kube-system` (cilium, coredns, hubble-relay, hubble-ui, Gateway envoy).
+- Rung 4: `CiliumClusterwideNetworkPolicy` default-deny.
+- `argocd`: tighten `argocd-server` allow-all ingress, restrict repo-server
+  egress; needs `global.networkPolicy.create: false` + per-component re-enables
+  in `infra/addons/main.tf`, then manual `terragrunt apply`; hence not phase 1.
 - Namespace-level egress default-denies (phase 1 restricts egress only where a
   chart's policy selects pods).
-- Tenant namespaces (`charts/tenant-access`, `pdeu`) and the unmanaged
-  namespaces (`pi-sandbox`, `kagent`, `agent-sandbox-system`).
+- Tenant namespaces (`charts/tenant-access`, `pdeu`), unmanaged namespaces
+  (`pi-sandbox`, `kagent`, `agent-sandbox-system`).

@@ -17,8 +17,7 @@ spec:
             mode: "true"
           # ESO creates operator-oauth; chart reads it at /oauth (1.102.3 fixed the pre-created-secret bug).
           oauth: {}
-          # Sizing baseline 2026-08-27..09-10 (Grafana Cloud, 13d22h): memory request = p95
-          # rounded up to 64Mi (32Mi floor), limit = max(1.5x request, 1.25x peak); CPU requests only.
+          # Sizing 2026-08-27..09-10 (Grafana Cloud, 13d22h): req = p95 -> 64Mi, limit = max(1.5x req, 1.25x peak).
           # Top-level `resources` is not a chart value; proxies are sized via ProxyClass.
           operatorConfig:
             # Re-derived 2026-09-10..09-15 (Grafana Cloud, ~5d): p95 82.4Mi, peak 88.5Mi (82% of baseline limit).

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Stops the sandbox container and only the port-forwards it started (pidfiles in generated/; foreign forwards are never touched).
+# Stops the sandbox container and its port-forwards (pidfiles in generated/).
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

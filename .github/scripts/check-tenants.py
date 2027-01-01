@@ -1,12 +1,9 @@
 #!/usr/bin/env python3
-"""check-tenants.py - validate the tenant list and its chart render.
+"""check-tenants.py - validate argocd/tenants/tenants.json and its tenant-access chart render.
 
-Validates argocd/tenants/tenants.json (complete, unique entries; members with an
-explicit tailnet identity and optional GitHub login) and the per-tenant render
-of charts/tenant-access (RoleBinding, ClusterRoleBinding, ServiceAccount,
-SecretStore; binding subjects == member identities). The OpenBao side (mounts,
-policies, SSO roles) reads the same file directly via infra/openbao-config, so
-there is no marker to compare against any more.
+Checks unique entries, member identities + optional GitHub logins, and the
+render's bindings/ServiceAccount/SecretStore. infra/openbao-config reads the
+same file directly.
 """
 
 import json

@@ -5,10 +5,7 @@ metadata:
   namespace: authentik
 spec:
   instances: 2
-  # 2 instances: the standby keeps authentik up through node drains/upgrades;
-  # required anti-affinity keeps it off the primary's node. The operator PDB
-  # (minAvailable instances-1) now allows exactly one eviction — with 1
-  # instance it could only block drains, hence enablePDB was off.
+  # 2 instances + required anti-affinity: standby survives node drains, and the operator PDB (minAvailable instances-1) allows one eviction.
   enablePDB: true
   affinity:
     enablePodAntiAffinity: true
@@ -17,8 +14,7 @@ spec:
   storage:
     size: 5Gi
     storageClass: longhorn
-  # 2026-10-25..2026-11-05 (11d, first data): mem p95 400.4Mi, peak 467Mi -> 448Mi/704Mi.
-  # The 2026-11-05 OOMKilled hit the old 512Mi limit during the 02:30 scheduled backup.
+  # Sizing 2026-10-25..2026-11-05 (11d): mem p95 400.4Mi, peak 467Mi -> 448Mi/704Mi.
   resources:
     requests:
       cpu: 50m

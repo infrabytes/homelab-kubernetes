@@ -79,7 +79,7 @@
     validate_certs: "{{ pve_validate_certs | bool }}"
   register: talos_vm
   delegate_to: localhost
-  # Proxied call that once stalled past the module's 5s default; preflight is read-only, so retry.
+  # Proxied call can exceed the module's 5s default; preflight is read-only, so retry.
   retries: 5
   delay: 10
   until: talos_vm is not failed
@@ -132,7 +132,7 @@
 
 - name: Abort unless every in-use Longhorn volume is healthy
   vars:
-    # Detached volumes report robustness "unknown" by design; they gate nothing, so only attached (or transitioning) volumes count.
+    # Detached volumes report robustness "unknown" by design; only attached (or transitioning) volumes count.
     unhealthy_longhorn_volumes: >-
       {{ longhorn_volumes.resources
          | rejectattr('status.state', 'equalto', 'detached')

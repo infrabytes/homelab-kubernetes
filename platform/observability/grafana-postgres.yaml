@@ -5,10 +5,7 @@ metadata:
   namespace: observability
 spec:
   instances: 2
-  # 2 instances: the standby keeps Grafana's DB up through node drains/upgrades;
-  # required anti-affinity keeps it off the primary's node. The operator PDB
-  # (minAvailable instances-1) now allows exactly one eviction — with 1
-  # instance it could only block drains, hence enablePDB was off.
+  # 2 instances + required anti-affinity: standby survives node drains, and the operator PDB (minAvailable instances-1) allows one eviction.
   enablePDB: true
   affinity:
     enablePodAntiAffinity: true
@@ -17,8 +14,8 @@ spec:
   storage:
     size: 5Gi
     storageClass: longhorn
-  # 14d (2026-12-03..2026-12-17): mem p95 475.2Mi, peak 491.2Mi -> 512Mi/768Mi.
-  # Holds Grafana's own metadata only — dashboards, alert rules, datasources and folders are all re-provisioned from their CRs.
+  # Sizing 2026-12-03..2026-12-17 (14d): mem p95 475.2Mi, peak 491.2Mi -> 512Mi/768Mi; holds Grafana's own metadata only
+  # (dashboards/alert rules/datasources/folders are re-provisioned from CRs).
   resources:
     requests:
       cpu: 50m

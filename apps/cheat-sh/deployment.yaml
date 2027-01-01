@@ -13,7 +13,7 @@ spec:
       labels:
         app: cheat-sh
     spec:
-      # Private GHCR; ESO reconciles this credential from OpenBao.
+      # Private GHCR; ESO reconciles the credential from OpenBao.
       imagePullSecrets:
         - name: ghcr-pull
       automountServiceAccountToken: false
@@ -43,8 +43,7 @@ spec:
             - name: CHEATSH_PATH_LOG_QUERIES
               value: /dev/null
           resources:
-            # Initial estimate 2026-12-27: a local query run used about 48Mi.
-            # Re-derive from the first 14d of Grafana history.
+            # 2026-12-27 estimate: local query ~48Mi; re-derive after 14d of Grafana history.
             requests:
               cpu: 10m
               memory: 64Mi

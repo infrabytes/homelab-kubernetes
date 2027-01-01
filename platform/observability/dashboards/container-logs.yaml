@@ -1,8 +1,6 @@
-# Grafana 16976 "Kubernetes Loki logs", revision 7, fetched 2026-09-18 from
-# https://grafana.com/api/dashboards/16976/revisions/7/download and then EXTENDED rather than vendored
-# verbatim: its Prometheus CPU/Memory panels, the level-grouped Histogram and the DS_PROMETHEUS input are
-# dropped, the template variables and LogQL are repointed at this cluster's Loki labels, and the five panels
-# below are adapted/added. A re-vendor therefore shows a mixed diff, not just upstream drift.
+# Grafana 16976 "Kubernetes Loki logs" rev 7, fetched 2026-09-18 from https://grafana.com/api/dashboards/16976/revisions/7/download,
+# extended rather than vendored verbatim: Prometheus panels and DS_PROMETHEUS input dropped, LogQL repointed at this cluster's
+# Loki labels, five panels adapted/added.
 apiVersion: v1
 kind: ConfigMap
 metadata:

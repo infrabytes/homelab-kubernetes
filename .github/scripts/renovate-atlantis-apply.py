@@ -1,29 +1,15 @@
 #!/usr/bin/env python3
-"""renovate-atlantis-apply.py: request Atlantis apply on green Renovate infra PRs.
+"""renovate-atlantis-apply.py - comment `atlantis apply` on green Renovate infra PRs.
 
-Driven by .github/workflows/renovate-atlantis-apply.yaml, which fires when the
-`pre-commit` or `breaking-change-analysis` workflow completes or when any commit
-status changes. The status trigger is what lets an apply request land when
-Atlantis plans slower than those two workflows: the aggregate `atlantis/plan`
-update is commonly the last gate to turn green. Resolves the pull request behind
-the triggering SHA and comments `atlantis apply` once every gate on that SHA is
-green, so Atlantis applies the units and merges without a human in the loop.
+Fires from workflow completion or commit-status events; resolves the PR behind
+the triggering SHA and applies once all gates are green. `needs-review` PRs are
+never auto-applied (one manual `atlantis apply` is required).
 
-A PR carrying the `needs-review` label is never auto-applied: Renovate adds it to
-every minor and major bump (see renovate.json), which is exactly the set a human
-must look at before Atlantis' automerge runs. Those PRs need one manual
-`atlantis apply` comment, which then applies and merges.
-
-The comment body is deliberately the bare single line `atlantis apply`:
-Atlantis ignores a comment whose body has a second non-empty line
-(multiLineRegex), so a hidden dedupe marker cannot be smuggled in. Duplicate
-suppression therefore compares the bot's own apply comments against the head
-commit's committer date. Exactly one retry is allowed on a head SHA whose
-newest `atlantis/apply` status is a failure (stale plan, S3 outage): that status
-is also what makes the SHA's combined status red, so the retry is the one case
-allowed past the combined-status gate, and only while no other context is red.
-Two prior comments block instead, or each retry would re-post and fire another
-status event forever.
+The comment body is the bare single line `atlantis apply` because Atlantis
+ignores multi-line comments (so no hidden dedupe marker); duplicate suppression
+compares bot comments against the head commit date. One retry is allowed after
+a failed `atlantis/apply` status while no other context is red; two prior
+comments block to prevent retry loops.
 
 Usage:
     renovate-atlantis-apply.py              # decide and act (needs GITHUB_TOKEN)
@@ -41,14 +27,14 @@ import urllib.request
 API_ROOT = "https://api.github.com"
 TRIGGER_WORKFLOWS = frozenset({"pre-commit", "breaking-change-analysis"})
 RENOVATE_LOGIN = "infrabytes-renovate[bot]"
-# PRs opened by the Mend-hosted app stay eligible until they close.
+# Mend-hosted app PRs stay eligible.
 LEGACY_RENOVATE_LOGIN = "renovate[bot]"
 BOT_LOGIN = "github-actions[bot]"
 INFRA_PREFIX = "infra/"
 APPLY_COMMENT = "atlantis apply"
 PLAN_CONTEXT = "atlantis/plan"
 APPLY_CONTEXT = "atlantis/apply"
-# Renovate's hold label for the updates a human has to merge (renovate.json).
+# Renovate hold label for updates a human must merge (renovate.json).
 REVIEW_LABEL = "needs-review"
 GREEN_CONCLUSIONS = frozenset({"success", "neutral", "skipped"})
 
@@ -133,7 +119,7 @@ def evaluate(
     apply_status = newest_status(statuses, APPLY_CONTEXT)
     retry = apply_comments == 1 and apply_status is not None and apply_status.get("state") == "failure"
 
-    # Atlantis posts the failed apply as an atlantis/apply status, so that failure is what reddens the SHA.
+    # The failed apply status is what reddens the SHA; allow only that context red on retry.
     if combined_state != "success" and not (retry and red_status_contexts(statuses) == {APPLY_CONTEXT}):
         return False, f"combined commit status is {combined_state}"
 

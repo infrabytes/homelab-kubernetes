@@ -6,11 +6,8 @@ locals {
   env = read_terragrunt_config(find_in_parent_folders("env.hcl"))
 }
 
-# No `dependencies {}`: with execution_order_group it blocks the first global
-# apply (runatlantis/atlantis#5791). Ordering comes from the group in
-# atlantis.yaml. Cold bootstrap: this unit cannot plan until ArgoCD has synced
-# the OpenBaoCluster (self-init finished, AppRole created) — re-run
-# `atlantis plan` after the cluster is Ready, like the tenant Applications.
+# No dependencies block: with execution_order_group it blocks the global apply (runatlantis/atlantis#5791).
+# Cold bootstrap: re-plan after ArgoCD syncs OpenBaoCluster and self-init creates the AppRole.
 errors {
   retry "bao_not_ready" {
     retryable_errors = [

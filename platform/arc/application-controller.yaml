@@ -12,8 +12,7 @@ spec:
     helm:
       releaseName: gha-runner-scale-set-controller
       values: |
-        # Sizing baseline 2026-08-27..09-10 (Grafana Cloud, 13d22h): memory request = p95
-        # rounded up to 64Mi (32Mi floor), limit = max(1.5x request, 1.25x peak); CPU requests only.
+        # Sizing 2026-08-27..09-10 (Grafana Cloud, 13d22h): req = p95 -> 64Mi, limit = max(1.5x req, 1.25x peak); CPU requests only.
         resources:
           requests:
             cpu: 10m
@@ -32,8 +31,6 @@ spec:
     automated:
       prune: true
       selfHeal: true
-    # The chart's CRDs exceed the 256KB annotation limit of client-side apply,
-    # so the CRDs must be applied with server-side apply (same as
-    # the prometheus-operator-crds app).
+    # CRDs exceed the 256KB client-side-apply annotation limit, so server-side apply is required.
     syncOptions:
       - ServerSideApply=true

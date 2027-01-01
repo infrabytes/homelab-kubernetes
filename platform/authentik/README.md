@@ -1,65 +1,68 @@
 # authentik: identity provider for the cluster
 
-Local-account IdP (no external OAuth source): users, groups, TOTP enforcement and the
-password-reset flow are Blueprints committed in this folder. It serves every SSO consumer in the
-cluster — see the consumer table at the end.
+Local-account IdP (no external OAuth source): users, groups, TOTP enforcement
+and password reset are Blueprints in this folder. Serves every SSO consumer
+(table at end).
 
-- Chart app: `application.yaml` (`oci://ghcr.io/goauthentik/helm-charts/authentik`, version pinned
-  there, Renovate-tracked through the `argocd` manager). 2 `server` replicas behind the gateway plus
-  1 `worker`; no Redis (authentik dropped it in 2025.10).
-- Database: the `authentik-pg` CloudNativePG cluster in `postgres.yaml` (Longhorn, daily barman
-  backup to the SeaweedFS bucket). The chart's bundled Postgres stays disabled.
-- Secrets: OpenBao path `secret/authentik`, synced by ESO through the namespaced store
-  `openbao-authentik` (`service-account.yaml`, `secret-store.yaml`, `external-secrets.yaml`).
-  The OpenBao policy/role `eso-authentik` is Terraform-managed (`infra/openbao-config`).
-  The Postgres app-user password is not in OpenBao — CNPG generates it in `authentik-pg-app`.
-- Exposure: one issuer, https://authentik.icaninto.space, for LAN, tailnet and internet. `route.yaml`
-  serves it on the `authentik-https` gateway listener with the `authentik-tls` cert-manager DNS-01
-  certificate, and `redirect.yaml` sends plain HTTP there. Both routes carry the external-dns opt-out,
-  so the record is made by hand; see [Exposure](#exposure) for both paths and the host-side steps.
-- Network policies: `authentik-allow-gateway-ingress.yaml` (gateway → 9000),
-  `authentik-allow-metrics.yaml` (Alloy → 9300) and `authentik-allow-egress.yaml` (DNS, the
-  in-namespace Postgres, the SMTP relay on the submission ports, the API server for the outpost
-  controller). The chart
-  ships none, so these are hand-written; they select the authentik pods, not the namespace, so the
-  CNPG instance keeps its own traffic.
-- Observability: ServiceMonitors for server and worker; dashboard in
+- Chart app `application.yaml` (`oci://ghcr.io/goauthentik/helm-charts/authentik`,
+  pinned there, Renovate via `argocd`): 2 `server` replicas behind the gateway +
+  1 `worker`; no Redis.
+- Database: `authentik-pg` CNPG cluster in `postgres.yaml` (Longhorn, daily barman
+  backup to the SeaweedFS bucket); chart-bundled Postgres disabled.
+- Secrets: OpenBao `secret/authentik` → ESO → namespaced store `openbao-authentik`
+  (`service-account.yaml`, `secret-store.yaml`, `external-secrets.yaml`);
+  policy/role `eso-authentik` in `infra/openbao-config`. Postgres app-user
+  password is CNPG-generated in `authentik-pg-app`, not in OpenBao.
+- Exposure: issuer https://authentik.icaninto.space for LAN/tailnet/internet;
+  `route.yaml` on `authentik-https` listener with `authentik-tls` cert-manager
+  DNS-01 cert, `redirect.yaml` for plain HTTP. Both routes carry the external-dns
+  opt-out (manual record); see [Exposure](#exposure).
+- Network policies (hand-written; chart ships none):
+  `authentik-allow-gateway-ingress.yaml` (gateway → 9000),
+  `authentik-allow-metrics.yaml` (Alloy → 9300),
+  `authentik-allow-egress.yaml` (DNS, in-namespace Postgres, SMTP submission, API
+  server for outpost controller). They select pods, not the namespace, so CNPG
+  keeps its own traffic.
+- Observability: ServiceMonitors server + worker; dashboard
   `platform/observability/dashboards/authentik.yaml` (folder Authentik); rules
-  `authentik-target-down` and `authentik-task-backlog` in `platform/observability/alerting/authentik.yaml`.
+  `authentik-target-down`, `authentik-task-backlog` in
+  `platform/observability/alerting/authentik.yaml`.
 
 ## Exposure
 
-Public path: Cloudflare A record (owned by windrunner external-dns, target `213.255.219.230`)
-→ WAN:443 → windrunner Envoy Gateway TLS termination → plain HTTP to the Talos edge Backend
-`192.168.0.200:8080` with the original Host header → Talos Gateway `edge-http` listener → the
-`authentik` HTTPRoute → `authentik-server:9000`. Talos terminates TLS only on the direct
-`authentik-https` listener on 192.168.0.200:443.
+Public: Cloudflare A record (windrunner external-dns, target `213.255.219.230`)
+→ WAN:443 → windrunner Envoy Gateway TLS termination → plain HTTP to Talos edge
+Backend `192.168.0.200:8080` (original Host) → Talos Gateway `edge-http` listener
+→ `authentik` HTTPRoute → `authentik-server:9000`. Talos terminates TLS only on
+the direct `authentik-https` listener (192.168.0.200:443).
 
-LAN path: the Talos edge `authentik-https` listener serves `https://authentik.icaninto.space`
-directly on `192.168.0.200`, and LAN/tailnet clients may reach it through a router override or
-host entry when not using the public hairpin. Consumer pods that call the issuer pin the VIP with
-`hostAliases`, as `observability` and `headlamp` do, so their discovery and token requests stay on
-the LAN instead of going out through WAN and back.
+LAN: Talos `authentik-https` serves `https://authentik.icaninto.space` directly
+on `192.168.0.200`; LAN/tailnet clients use a router override or host entry when
+not using the public hairpin. Consumer pods calling the issuer pin the VIP via
+`hostAliases` (e.g. `observability`, `headlamp`), keeping discovery/token
+requests on LAN.
 
-Both Talos routes carry `external-dns.kubernetes.io/controller: "manual-dns"` (external-dns v0.22+
-ignores the legacy `external-dns.alpha.kubernetes.io` prefix), because the annotation is per object
-and external-dns unions hostnames across routes: one unannotated route would let Talos
-external-dns publish the RFC1918 gateway VIP and fight the public record. The public record is
-created and owned by windrunner external-dns from the windrunner route; the Talos direct routes
-opt out so the two controllers cannot overwrite each other. cert-manager is not affected: DNS-01
-issues `authentik-tls` from a TXT challenge, not from the A record; both cert-managers issue their
-own `authentik-tls` Secret in their cluster's gateway namespace.
+Both Talos routes carry `external-dns.kubernetes.io/controller: "manual-dns"`
+(external-dns v0.22+ ignores legacy `external-dns.alpha.kubernetes.io`): the
+annotation is per object and external-dns unions hostnames across routes, so one
+unannotated route would let Talos external-dns publish the RFC1918 gateway VIP
+and fight the public record. Windrunner external-dns owns the public record from
+the windrunner route; Talos direct routes opt out. cert-manager is unaffected:
+DNS-01 issues `authentik-tls` from a TXT challenge, not the A record; each
+cert-manager issues its own `authentik-tls` Secret in its cluster's gateway
+namespace.
 
-Hardening for the public leg: TOTP is mandatory at login (`mfa.yaml`) and no signup or enrolment
-flow is bound, so an anonymous visitor has only credentials to attack, and the recovery flow still
-issues a session without TOTP (see Accounts). The former SWAG nginx host-side steps are retired;
-windrunner's Envoy Gateway implements the public edge now.
+Public-leg hardening: TOTP mandatory at login (`mfa.yaml`), no signup or
+enrolment flow bound, so anonymous visitors have only credentials to attack;
+recovery still issues a session without TOTP (see Accounts). Windrunner's Envoy
+Gateway is the public edge.
 
 ## Seeding (one-time, after OpenBao is up)
 
-ESO's OpenBao provider is read-only, so the values are written into OpenBao by hand first. The block
-below asks for the values only you have, generates the rest, and copies the SeaweedFS key pair
-straight out of SOPS. Addresses and the mail relay stay in OpenBao, so this repo carries neither.
+ESO's OpenBao provider is read-only: write values into OpenBao by hand first.
+This block prompts for values only you have, generates the rest, and copies the
+SeaweedFS key pair from SOPS. Addresses and mail relay stay in OpenBao, so this
+repo carries neither.
 
 ```sh
 printf 'base URL (the public https URL of this instance): '; read -r BASE_URL
@@ -115,8 +118,9 @@ printf 'akadmin (%s)\n  password: %s\n  token:    %s\n' \
   "$BOOTSTRAP_EMAIL" "$BOOTSTRAP_PASSWORD" "$BOOTSTRAP_TOKEN"
 ```
 
-On an existing install only the four OIDC keys are missing: patch them, because `kv put` would
-replace the whole version and drop every other key (the pods then fail to start):
+Existing install: only the four OIDC keys are missing — patch them, since
+`kv put` replaces the whole version and drops every other key (pods then fail
+to start):
 
 ```sh
 kubectl exec -n openbao openbao-0 -- sh -c "
@@ -131,33 +135,34 @@ kubectl exec -n openbao openbao-0 -- sh -c "
 "
 ```
 
-Those four are not new credentials: Grafana, Headlamp and OpenBao log in with the same client
-secrets their providers always had, and the ArgoCD one is written into `argocd-secret` as
-`oidc.clientSecret` by `infra/addons`. Nothing rotates at cutover. A later rotation is two writes — the SOPS value and
-`bao kv patch` — because Terraform renders the consumer's copy from that same SOPS key, and a
-half-write is a login failure.
+Those four are not new credentials: Grafana, Headlamp and OpenBao keep their
+existing client secrets, and ArgoCD's is written to `argocd-secret` as
+`oidc.clientSecret` by `infra/addons`. Nothing rotates at cutover. Later rotation
+= two writes (SOPS value + `bao kv patch`), since Terraform renders the consumer
+copy from that key; a half-write is a login failure.
 
-The `eso-authentik` role the store logs in with is Terraform-managed (`infra/openbao-config`), so it
-only exists once this change is applied and the OpenBao StatefulSet has rolled. Seeding earlier is
-harmless. `external-secrets.yaml` then templates the values into `authentik-secret` (the
-`AUTHENTIK_*` keys, the two `BLUEPRINT_EMAIL_*` ones and the four `BLUEPRINT_OIDC_*_SECRET` ones)
-and `authentik-pg-backup-s3`; until both sync the pods sit in `CreateContainerConfigError`, and ESO
-keeps retrying.
+`eso-authentik` is Terraform-managed (`infra/openbao-config`), existing only
+after this change is applied and the OpenBao StatefulSet rolled; seeding earlier
+is harmless. `external-secrets.yaml` templates `authentik-secret` (`AUTHENTIK_*`,
+both `BLUEPRINT_EMAIL_*`, four `BLUEPRINT_OIDC_*_SECRET`) and
+`authentik-pg-backup-s3`; until both sync pods sit in
+`CreateContainerConfigError` while ESO retries.
 
 ## Base URL
 
-`base_url` in `secret/authentik` becomes `AUTHENTIK_WEB__BASE_URL`, which sets the Base URL system
-setting on first start. It is required: authentik refuses to start after the initial setup without
-it, and every reset link and future OIDC issuer is built from it.
+`base_url` in `secret/authentik` → `AUTHENTIK_WEB__BASE_URL`, setting Base URL on
+first start. Required: authentik refuses to start after initial setup without
+it; reset links and future OIDC issuers build from it.
 
 ## Mail (password reset)
 
-The relay is not named here, on purpose: host, port, username, From address and password all come
-from `secret/authentik`, templated into `AUTHENTIK_EMAIL__*`. Only `AUTHENTIK_EMAIL__USE_TLS` (STARTTLS)
-is in `application.yaml`, because the protocol carries no identity. Use a submission credential for
-the sending address, and make sure the relay will send as that address.
+Relay host/port/username/From/password live in `secret/authentik` →
+`AUTHENTIK_EMAIL__*`, deliberately not named here. Only
+`AUTHENTIK_EMAIL__USE_TLS` (STARTTLS) is in `application.yaml` (protocol carries
+no identity). Use a submission credential for the sending address; ensure the
+relay sends as that address.
 
-Test it from the worker, which already carries the address as an env var:
+Test from the worker (already carries the address):
 
 ```sh
 kubectl -n authentik exec deploy/authentik-worker -- sh -c 'ak test_email "$BLUEPRINT_EMAIL_BBAYRAKT"'
@@ -165,55 +170,49 @@ kubectl -n authentik exec deploy/authentik-worker -- sh -c 'ak test_email "$BLUE
 
 ## Blueprints (config-as-code)
 
-`blueprints/blueprints.yaml` holds five files, mounted into the worker by the chart:
+`blueprints/blueprints.yaml` holds five files, mounted into the worker:
 
-- `users.yaml` — the two local accounts. Usernames match the GitHub logins the cluster's RBAC
-  already names (`bbayrakt`, `dhaustein`), so ArgoCD rules, Headlamp identities and OpenBao claims
-  keep matching after cutover. `bbayrakt` is in the built-in `authentik Admins` group.
-- `mfa.yaml` — retargets the shipped `default-authentication-mfa-validation` stage to
-  `device_classes: [totp]` with `not_configured_action: configure`, so every account without a TOTP
-  device is walked into the shipped setup flow at login.
-- `recovery.yaml` — the recovery flow (identification → email token → set password → login) and the
-  `recovery_flow` link on the login screen's identification stage, which is what makes
-  "Forgot password?" appear.
-- `applications.yaml` — the four OIDC clients, one per consumer: ArgoCD, Grafana, Headlamp and
-  OpenBao. Each provider's client id is also its application slug, which is what puts it at
-  `https://authentik.icaninto.space/application/o/<slug>/`. The secrets come from `!Env`
-  (`BLUEPRINT_OIDC_*`), so they are filled by ESO from `secret/authentik` and the blueprint file
-  never holds one. The authorization/invalidation flows, the `authentik Self-signed Certificate`
-  signing key and the shipped `openid`/`email`/`profile` mappings are looked up by slug/name, so
-  the shipped blueprints own them; the shipped `profile` mapping carries `groups`, which is how
-  ArgoCD's RBAC and OpenBao's bound claims see group membership, and `sub_mode: user_username`
-  keeps the subject (and so Grafana's `auth_id`) equal to the username the consumers already use.
-  No policy bindings: both local accounts may use all four clients.
-- `forward-auth.yaml` — the proxy providers for the UIs that cannot speak OIDC, all in forward-auth
-  (single application) mode: `longhorn`, `cf2cnp`, `hubble`, `atlantis` and `seaweedfs`. The reverse
-  proxy still forwards the app traffic itself and only asks the outpost whether the browser session
-  may pass, so `internal_host` stays empty (forward auth is exclusive with it) and `external_host`
-  is the URL the app is served on. The file also owns the **embedded outpost's** `providers` list
-  (`authentik Embedded Outpost`) — a provider attached in the admin UI is dropped on the next apply,
-  like user group membership. See [Forward auth](#forward-auth).
+- `users.yaml` — two local accounts; usernames match cluster RBAC GitHub logins
+  (`bbayrakt`, `dhaustein`) so ArgoCD rules, Headlamp identities and OpenBao
+  claims match. `bbayrakt` is in `authentik Admins`.
+- `mfa.yaml` — retargets shipped `default-authentication-mfa-validation` to
+  `device_classes: [totp]`, `not_configured_action: configure`, walking accounts
+  without TOTP into the shipped setup flow at login.
+- `recovery.yaml` — recovery flow (identification → email token → set password →
+  login) and the login identification stage's `recovery_flow` link (shows
+  "Forgot password?").
+- `applications.yaml` — four OIDC clients (ArgoCD, Grafana, Headlamp, OpenBao);
+  client id = slug → `https://authentik.icaninto.space/application/o/<slug>/`.
+  Secrets from `!Env` (`BLUEPRINT_OIDC_*`), filled by ESO; the file never holds
+  one. Flows, signing key `authentik Self-signed Certificate` and shipped
+  `openid`/`email`/`profile` mappings resolve by slug/name (shipped blueprints
+  own them); `profile` carries `groups` for ArgoCD RBAC + OpenBao bound claims;
+  `sub_mode: user_username` keeps subject (Grafana `auth_id`) = existing
+  usernames. No policy bindings: both accounts use all four.
+- `forward-auth.yaml` — forward-auth (single application) proxy providers
+  `longhorn`, `cf2cnp`, `hubble`, `atlantis`, `seaweedfs`: `internal_host` empty
+  (exclusive with forward auth), `external_host` = served URL. Also owns the
+  **embedded outpost's** `providers` list (`authentik Embedded Outpost`); admin UI
+  attachments drop on next apply, like user group membership. See
+  [Forward auth](#forward-auth).
 
-Blueprints are re-read by the worker (mounted volume) and re-applied on change; deleting a file here
-does not delete the objects it created. The files own the fields they list — `name`, `email` and
-`groups` on a user are reset on every apply, so add group membership here, not in the admin UI.
-Reloader rolls the worker when the ConfigMap changes, so a committed edit to an **existing** file
-applies on the next sync without a manual restart. A **new** file is different: it only becomes a
-Blueprint instance at the next `blueprints_discovery` run (roughly hourly, checked at
-Admin → Blueprints), because the worker's file watcher only re-applies files that already have an
-instance. So land a blueprint change first and let it apply before merging the manifests that depend
-on the objects it creates — otherwise whatever needs them is broken in the meantime, and a route
-whose provider does not exist yet fails closed.
+Worker re-reads blueprints (mounted volume) and re-applies on change; deleting a
+file doesn't delete objects. User `name`/`email`/`groups` reset every apply — edit
+membership here, not the admin UI. Reloader rolls the worker on ConfigMap change,
+so edits to an **existing** file apply next sync without restart. A **new** file
+becomes a Blueprint only at the next `blueprints_discovery` run (~hourly, Admin →
+Blueprints), since the watcher re-applies only files with an instance. Land a
+blueprint change before merging dependent manifests: otherwise they break
+meanwhile and a route with a missing provider fails closed.
 
 ## Forward auth
 
-Apps that cannot speak OIDC get a proxy provider in forward-auth (single application) mode: the
-reverse proxy keeps forwarding the app traffic and only asks the outpost for a yes/no, so the app
-never sees authentik. `forward-auth.yaml` creates the providers and assigns them to the embedded
-outpost, which runs in-process in the `server` pods — no managed outpost, so `serviceAccount.create:`
-stays `false`.
+Forward-auth (single application) proxy providers: the reverse proxy forwards app
+traffic and asks the outpost yes/no, so the app never sees authentik;
+`forward-auth.yaml` assigns them to the embedded outpost in the `server` pods —
+no managed outpost, so `serviceAccount.create:` stays `false`.
 
-Standalone Envoy Gateway gates the app routes with an Envoy `SecurityPolicy` `extAuth` block
+Standalone Envoy Gateway gates routes with `SecurityPolicy` `extAuth`
 (`/outpost.goauthentik.io/auth/envoy`):
 
 | Host | Cluster / Route | Gate |
@@ -224,61 +223,60 @@ Standalone Envoy Gateway gates the app routes with an Envoy `SecurityPolicy` `ex
 | `atlantis.icaninto.space` | windrunner, `platform/windrunner-network/route-atlantis.yaml` | `SecurityPolicy atlantis-auth` → `Backend talos-edge:8080` |
 | `seaweedfs.icaninto.space` | windrunner, `security-policy-seaweedfs.yaml` | `SecurityPolicy seaweedfs-admin-auth` → `Backend talos-edge:8080` |
 
-How it fits together:
-
-- The Talos `SecurityPolicy` targets the route and points `extAuth.http.backendRefs` at
-  `authentik-server` port 80; the app's `/outpost.goauthentik.io` flow path reaches the outpost
-  unauthenticated through `outpost-httproute.yaml` (one route per hostname).
-- For the windrunner-gated hosts, the windrunner `SecurityPolicy` calls the outpost through the
-  `talos-edge` Backend (`192.168.0.200:8080`, Talos `edge-http` listener). The matching
-  `authentik-outpost-atlantis` and `authentik-outpost-seaweedfs` routes on Talos serve the login flow,
-  while the windrunner `atlantis-outpost` / `seaweedfs-admin-outpost` routes forward
+- Talos `SecurityPolicy` targets the route, `extAuth.http.backendRefs` →
+  `authentik-server:80`; the app's `/outpost.goauthentik.io` flow path reaches the
+  outpost unauthenticated via `outpost-httproute.yaml` (one route per hostname).
+- Windrunner-gated hosts: windrunner `SecurityPolicy` calls the outpost through
+  Backend `talos-edge` (`192.168.0.200:8080`, Talos `edge-http` listener). Talos
+  `authentik-outpost-atlantis` / `authentik-outpost-seaweedfs` serve the login
+  flow; windrunner `atlantis-outpost` / `seaweedfs-admin-outpost` forward
   `/outpost.goauthentik.io` to the same Backend.
-- Cross-namespace Service references need a `ReferenceGrant` in the backend namespace: Talos
-  `reference-grant.yaml` plus windrunner `reference-grant-atlantis.yaml` and
+- Cross-namespace Service refs need a `ReferenceGrant` in the backend namespace:
+  Talos `reference-grant.yaml` + windrunner `reference-grant-atlantis.yaml`,
   `reference-grant-seaweedfs.yaml`.
-- The windrunner `EnvoyProxy` filter order puts `envoy.filters.http.rbac` before
-  `envoy.filters.http.ext_authz`, so SeaweedFS CIDR denials return `403 RBAC: access denied` instead
-  of redirecting disallowed clients to the login page; `ClientTrafficPolicy public` sets
-  `X-Forwarded-Proto: https` early for the Servarr-family redirects.
-- `s3.icaninto.space` is deliberately not gated by extAuth: it is an S3 API with sigv4 keys, and
-  Velero, Authentik backups and Terragrunt cannot log in through a browser. Its SecurityPolicy
-  enforces only the LAN/WireGuard/tailnet CIDR allowlist.
-- `Atlantis` `/events` is exempt: GitHub posts webhook deliveries there unauthenticated and Atlantis
-  verifies its own `X-Hub-Signature`; the `atlantis-webhook` route matches `POST /events` and has no
-  extAuth policy, so signed deliveries reach Atlantis while the UI still requires Authentik.
+- Windrunner `EnvoyProxy` filter order: `envoy.filters.http.rbac` before
+  `envoy.filters.http.ext_authz`, so SeaweedFS CIDR denials return
+  `403 RBAC: access denied` rather than a login redirect;
+  `ClientTrafficPolicy public` sets `X-Forwarded-Proto: https` early for
+  Servarr-family redirects.
+- `s3.icaninto.space` not extAuth-gated (S3 API, sigv4 keys; Velero, Authentik
+  backups, Terragrunt cannot browser-login): SecurityPolicy only enforces the
+  LAN/WireGuard/tailnet CIDR allowlist.
+- Atlantis `/events` exempt: GitHub posts unauthenticated, Atlantis verifies
+  `X-Hub-Signature`; `atlantis-webhook` matches `POST /events` without extAuth,
+  so signed deliveries pass while the UI still requires Authentik.
 
 ## Accounts
 
-- `akadmin` stays as the break-glass superuser (password and API token from
-  `AUTHENTIK_BOOTSTRAP_*`; those are read only on first start against an empty database). Change its
-  password on first login — the bootstrap password is long-lived otherwise.
-- Everyone else sets a password through the recovery flow, then enrols TOTP at the next login.
-- Emails are not in git: `users.yaml` reads them with `!Env BLUEPRINT_EMAIL_*`, filled from
-  `secret/authentik` (`bbayrakt_email`, `dhaustein_email`) by ESO. Change an address there and roll
-  the worker.
-- **A password reset signs the user in without TOTP.** The recovery flow ends in a login, so mailbox
-  access alone is enough to get a session; TOTP is checked on the next normal login. That is
-  deliberate: it is also the way back in when the MFA stage edit breaks the login flow (which would
-  lock out `akadmin` too). Closing it means adding an authenticator-validate stage to the recovery
-  flow and losing that fallback.
+- `akadmin` break-glass superuser (password/API token from
+  `AUTHENTIK_BOOTSTRAP_*`, read only on first start against an empty DB); change
+  its password on first login — the bootstrap password is long-lived otherwise.
+- Others: recovery flow for a password, TOTP enrolment at next login.
+- Emails not in git: `users.yaml` reads `!Env BLUEPRINT_EMAIL_*` from
+  `secret/authentik` (`bbayrakt_email`, `dhaustein_email`) via ESO; change there
+  and roll the worker.
+- **Password reset signs the user in without TOTP.** Recovery ends in a login, so
+  mailbox access alone yields a session; TOTP applies on the next normal login.
+  Deliberate: also the way back in if the MFA stage edit breaks login (locking
+  out `akadmin`). Closing it adds an authenticator-validate stage to recovery,
+  losing that fallback.
 
 ## Operations
 
-- **The recovery form asks for the password once.** A repeat field would need a validation policy to
-  mean anything (`user_write` only reads `password`), and a broken policy here would block the only
-  way back into a locked-out flow.
-- **`secret_key` is permanent.** Changing it invalidates every session and encrypted value;
-  rotate it only with the plan to re-run the recovery flow for everyone.
-- **Rotating the SMTP token** is a `bao kv patch secret/authentik smtp_password=<new>`; ESO picks it
-  up within the hour and reloader then rolls the pods. `kv put` would replace the whole version and
-  drop the other keys, which takes the pods down.
-- **Sizing** is a first estimate (2026-10-25, no history) for server, worker and the database;
-  re-derive from the alerting history after two weeks.
-- **Outposts:** the embedded outpost runs inside the `server` pod (on its ports 9000/9443), so
-  forward auth works with no extra workload; only *managed* outposts would be Deployments created by
-  the server, which needs the chart's ServiceAccount and remote-cluster ClusterRole — both stay off
-  while `serviceAccount.create:` is `false`.
+- **Recovery form asks for the password once.** A repeat field needs a validation
+  policy to matter (`user_write` reads only `password`); a broken policy blocks
+  the only way back into a locked-out flow.
+- **`secret_key` is permanent.** Changing it invalidates all sessions and
+  encrypted values; rotate only if re-running recovery for everyone.
+- **SMTP token rotation:** `bao kv patch secret/authentik smtp_password=<new>`;
+  ESO picks it up within the hour, reloader rolls pods. `kv put` replaces the
+  whole version, drops other keys, takes pods down.
+- **Sizing** first estimate (2026-10-25, no history) for server, worker, DB;
+  re-derive from alerting history after two weeks.
+- **Outposts:** embedded outpost runs in the `server` pod (ports 9000/9443);
+  managed outposts would be server-created Deployments needing the chart
+  ServiceAccount + remote-cluster ClusterRole — both off while
+  `serviceAccount.create:` is `false`.
 
 ## Verify
 
@@ -289,8 +287,8 @@ curl -v --resolve authentik.icaninto.space:443:192.168.0.200 \
   https://authentik.icaninto.space/-/health/ready/     # gateway listener, DNS bypassed
 ```
 
-`--resolve` needs no DNS, so a 200 there proves the Talos listener and certificate before either
-public edge or router override is in place. Check both paths:
+`--resolve` skips DNS, so a 200 proves Talos listener + cert before public edge or
+router override exists. Check both paths:
 
 ```sh
 dig +short authentik.icaninto.space                      # public windrunner edge target
@@ -300,9 +298,8 @@ curl --resolve authentik.icaninto.space:443:192.168.0.200 \
   -I https://authentik.icaninto.space/-/health/ready/    # direct Talos edge
 ```
 
-Then sign in at https://authentik.icaninto.space as `akadmin`, check Admin → Blueprints shows the
-five files applied, reset `bbayrakt`'s password through "Forgot password?", and confirm the login
-demands a TOTP device.
+Then sign in as `akadmin`; Admin → Blueprints shows five applied files, `bbayrakt`
+"Forgot password?" works, login demands TOTP.
 
 ## Consumers
 

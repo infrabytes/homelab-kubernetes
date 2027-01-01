@@ -77,8 +77,7 @@ spec:
                     secretKeyRef:
                       name: grafana-admin-credentials
                       key: GF_SECURITY_ADMIN_PASSWORD
-              # 36d (2026-09-16..10-22, local VM): ws p95 494Mi → request 512Mi, limit 768Mi
-              # (1.5x request, 1.25x peak 497Mi). The old 512Mi limit pinned ws at 0.96 (RSS 203Mi).
+              # Sizing 2026-09-16..2026-10-22 (36d, local VM): ws p95 494Mi -> 512Mi/768Mi (1.5x req, 1.25x peak 497Mi).
               resources:
                 requests:
                   cpu: 140m

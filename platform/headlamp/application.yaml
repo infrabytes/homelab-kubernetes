@@ -1,5 +1,4 @@
-# Headlamp dashboard, native OIDC login against Authentik. User access lives
-# in rbac.yaml, client credentials in the addons-owned headlamp-oidc Secret.
+# Headlamp dashboard, native OIDC against Authentik; user access in rbac.yaml, credentials in the addons-owned headlamp-oidc Secret.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -23,8 +22,7 @@ spec:
                 enabled: true
                 name: headlamp-oidc
                 hasScopes: true
-          # Explicit for chart 0.47: its null default omits the binding under Argo CD.
-          # The chart's role default is cluster-admin; the pod only proxies user requests.
+          # Explicit for chart 0.47 (its null default omits the binding); role default is cluster-admin.
           clusterRoleBinding:
             create: true
             clusterRoleName: cluster-viewer

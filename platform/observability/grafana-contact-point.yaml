@@ -19,9 +19,7 @@ spec:
               name: grafana-notification-secrets
               key: discord_webhook_url
 ---
-# Alert-triage intake (platform/alert-triage): the Argo Events webhook EventSource.
-# In-cluster Service only, so no gateway/listener is involved. maxAlerts keeps one
-# notification's payload small enough to pass through the claim env.
+# Alert-triage intake (platform/alert-triage webhook EventSource, in-cluster only); maxAlerts keeps one payload small enough for the claim env.
 apiVersion: grafana.integreatly.org/v1beta1
 kind: GrafanaContactPoint
 metadata:

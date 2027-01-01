@@ -1,6 +1,5 @@
-# adinhodovic/argo-cd-mixin alerts (monitoring.mixins.dev), job matchers dropped; the
-# notifications-controller rule is omitted (that endpoint is not scraped). Expressions only
-# return firing series, so the threshold fires on any result.
+# adinhodovic/argo-cd-mixin alerts; job matchers dropped and the notifications-controller rule omitted (endpoint not scraped).
+# Expressions only return firing series.
 ---
 apiVersion: grafana.integreatly.org/v1beta1
 kind: GrafanaAlertRuleGroup

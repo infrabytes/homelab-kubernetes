@@ -1,9 +1,6 @@
 ---
-# The kubebao operator renders the StatefulSet, Services, NetworkPolicy, TLS
-# certs, HTTPRoute + BackendTLSPolicy and the ServiceMonitor from this CR;
-# everything inside OpenBao (auth methods, policies, roles, mounts, secret
-# data) is Terraform (infra/openbao-config). Validated end-to-end in kind
-# against operator 0.6.3 + OpenBao 2.7.2.
+# The kubebao operator renders the StatefulSet, Services, NetworkPolicy, TLS certs, HTTPRoute + BackendTLSPolicy and
+# ServiceMonitor from this CR; everything inside OpenBao is Terraform (infra/openbao-config).
 apiVersion: kubebao.org/v1alpha1
 kind: OpenBaoCluster
 metadata:
@@ -13,18 +10,15 @@ spec:
   # Renovate: openbao-version custom manager (github-releases on openbao/openbao).
   version: "2.7.4"
   replicas: 3
-  # Hardened requires an external unseal provider (KMS/HSM); none exists on
-  # this cluster. Development still demands Target + self-init OIDC and
-  # matches today's trust model (seal key in etcd, SOPS as the external
-  # source of truth for everything else).
+  # Hardened requires an external unseal provider (KMS/HSM); none exists here. Development still demands Target + self-init OIDC
+  # and matches today's trust model (seal key in etcd, SOPS elsewhere).
   profile: Development
   controllerJWTMode: Target
   deletionPolicy: Retain
   storage:
     size: 5Gi
     storageClassName: longhorn
-  # 36d (2026-09-16..10-22, local VM): ws p95 172.5Mi → request 192Mi, limit 288Mi;
-  # cpu p95 160m. The old 192Mi limit pinned ws at 0.99 (RSS only 55Mi).
+  # Sizing 2026-09-16..2026-10-22 (36d, local VM): memory p95 172.5Mi -> 192Mi/288Mi, cpu p95 160m.
   resources:
     requests:
       cpu: 160m
@@ -32,25 +26,16 @@ spec:
     limits:
       memory: 288Mi
   tls:
-    # In-cluster HTTPS with an operator-generated CA. The operator 0.6.3
-    # assumes TLS everywhere (hardcoded https probes, https api/cluster
-    # addrs, unconditional TLS Secret mount) — tls.enabled: false does not
-    # boot. rotationPeriod is the remaining-lifetime threshold at which the
-    # operator reissues (rotate when remaining < period), NOT an interval:
-    # 720h with a 1-year cert = rotate in the last 30 days. (87600h here
-    # reissued the server cert every ~15s and reset every in-flight TLS
-    # handshake.) Rotating the SERVER cert does not touch the CA, so the
-    # per-namespace CA copies the ESO stores reference survive it.
+    # In-cluster HTTPS with an operator-generated CA: operator 0.6.3 assumes TLS everywhere (tls.enabled: false does not boot).
+    # rotationPeriod is a remaining-lifetime threshold, not an interval: 720h on a 1-year cert rotates in the last 30 days (87600h reissued every ~15s).
+    # Rotating the server cert leaves the CA (and the ESO stores' copies) intact.
     enabled: true
     mode: OperatorManaged
     rotationPeriod: 720h
   unseal:
-    # Operator generates an immutable Secret (openbao-unseal-key); same
-    # in-cluster trust model as the old static seal.
+    # Operator generates an immutable Secret (openbao-unseal-key); same in-cluster trust model as the old static seal.
     type: static
-  # The operator creates the HTTPRoute (bao.icaninto.space → openbao-https
-  # listener, like the old route.yaml) and its BackendTLSPolicy; the Gateway
-  # terminates client TLS with the cert-manager DNS-01 cert.
+  # Operator creates the HTTPRoute (bao.icaninto.space -> openbao-https) and BackendTLSPolicy; Gateway terminates client TLS with the cert-manager DNS-01 cert.
   gateway:
     enabled: true
     listenerName: openbao-https
@@ -86,9 +71,7 @@ spec:
         ports:
           - port: 8200
             protocol: TCP
-      # Metrics scrape of the metrics-only listener (8202): the collector
-      # pods live in k8s-monitoring (alloy-metrics), writing to VM in
-      # observability.
+      # Metrics scrape of the metrics-only listener (8202) from k8s-monitoring Alloy, writing to VictoriaMetrics in observability.
       - from:
           - namespaceSelector:
               matchExpressions:
@@ -100,13 +83,11 @@ spec:
         ports:
           - port: 8202
             protocol: TCP
-    # Gateway -> 8200 is a companion CiliumNetworkPolicy (openbao-allow-gateway-ingress.yaml):
-    # the operator's NetworkPolicy cannot select the standalone Envoy proxy pods.
+    # Gateway -> 8200 is a companion CNP (openbao-allow-gateway-ingress.yaml): the operator's NetworkPolicy cannot select the standalone Envoy proxy pods.
     egressRules:
-      # OIDC issuer hairpin: the operator CR has no hostAliases, so OpenBao
-      # resolves authentik.icaninto.space publicly (WAN → windrunner Envoy Gateway → Talos edge → Authentik).
-      # Accepted tradeoff: human OIDC logins and the operator's lifecycle
-      # calls need WAN + the public edge up; ESO/TF k8s-auth paths are unaffected.
+      # OIDC issuer hairpin: the CR has no hostAliases, so OpenBao resolves authentik.icaninto.space publicly
+      # (WAN -> windrunner Envoy -> Talos edge -> Authentik).
+      # Accepted tradeoff: human OIDC logins and lifecycle calls need WAN + public edge; ESO/TF k8s-auth paths are unaffected.
       - to:
           - ipBlock:
               cidr: 0.0.0.0/0
@@ -116,8 +97,7 @@ spec:
   observability:
     metrics:
       enabled: true
-      # Dedicated metrics-only listener (8202) with unauthenticated access —
-      # the operator cannot make the main listener unauthenticated.
+      # Dedicated metrics-only listener (8202), unauthenticated (the operator cannot make the main listener unauthenticated).
       metricsOnlyListener:
         enabled: true
         unauthenticatedMetricsAccess: true
@@ -135,22 +115,19 @@ spec:
     prometheusRetentionTime: 15m
     disableHostname: true
   selfInit:
-    # Kubernetes ServiceAccount JWT auth for the operator (no Authentik
-    # involved); the bootstrap root token is revoked after the requests run.
+    # Kubernetes ServiceAccount JWT auth for the operator (no Authentik); the bootstrap root token is revoked after the requests run.
     enabled: true
     oidc:
       enabled: true
     requests:
-      # Root-equivalent policy for the SSO admin and (later) the Terraform
-      # AppRole; content moved verbatim from the old bootstrap.
+      # Root-equivalent policy for the SSO admin and (later) the Terraform AppRole.
       - name: openbao-admin-policy
         operation: update
         path: sys/policies/acl/openbao-admin
         policy:
           policy: |
             path "*" { capabilities = ["create", "read", "update", "delete", "list", "patch", "sudo"] }
-      # Human SSO via Authentik. dataFrom feeds the client credentials from
-      # the addons-created openbao-oidc Secret — never stored in the CR/etcd.
+      # Human SSO via Authentik; dataFrom feeds client credentials from the addons-created openbao-oidc Secret (never in the CR/etcd).
       - name: enable-oidc
         operation: update
         path: sys/auth/oidc
@@ -178,9 +155,8 @@ spec:
           user_claim: preferred_username
           oidc_scopes:
             - profile
-          # callback_mode stays the default `client`: direct mode demands a
-          # client_nonce on auth_url that the Web UI never sends, so the role
-          # would 400 and the UI would just say "Invalid role" (#681 aftermath).
+          # callback_mode stays default `client`: direct mode demands a client_nonce on auth_url that the Web UI never sends,
+          # so the login would 400 with "Invalid role".
           allowed_redirect_uris:
             - https://bao.icaninto.space/ui/vault/auth/oidc/oidc/callback
             - http://localhost:8250/oidc/callback
@@ -200,9 +176,8 @@ spec:
             - https://bao.icaninto.space/ui/vault/auth/oidc/oidc/callback
             - http://localhost:8250/oidc/callback
           ttl: 1h
-      # Kubernetes auth for ESO (and the pod's own SA before Terraform takes
-      # over). No token_reviewer_jwt: OpenBao re-reads the pod SA token file,
-      # so auth keeps working across StatefulSet rolls.
+      # Kubernetes auth for ESO (and the pod's own SA before Terraform takes over). No token_reviewer_jwt: OpenBao re-reads
+      # the pod SA token file, so auth survives StatefulSet rolls.
       - name: enable-kubernetes-auth
         operation: update
         path: sys/auth/kubernetes
@@ -213,7 +188,5 @@ spec:
         path: auth/kubernetes/config
         data:
           kubernetes_host: https://kubernetes.default.svc
-      # The secret/ kv-v2 mount is NOT here: infra/openbao-config owns it
-      # (vault_mount.secret); a self-init enable would collide with the TF
-      # create at cutover ("path already in use"). Self-init stays limited to
-      # the human login path.
+      # The secret/ kv-v2 mount is NOT here: infra/openbao-config owns it (vault_mount.secret); a self-init enable would collide
+      # with TF ("path already in use").

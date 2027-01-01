@@ -47,7 +47,7 @@ repos:
     rev: 45.61.0
     hooks:
       - id: renovate-config-validator
-        # node >= 25 needs libatomic.so.1, which the ARC runner image lacks; drop when it can run one.
+        # node >= 25 needs libatomic.so.1, absent from the ARC runner image.
         language_version: "24"
 
   - repo: https://github.com/astral-sh/ruff-pre-commit

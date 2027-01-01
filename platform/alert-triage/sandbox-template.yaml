@@ -1,5 +1,4 @@
-# One sandbox per firing notification batch. Claims cold-start from this template
-# (SandboxWarmPool replicas: 0), so nothing idles between alerts.
+# One sandbox per firing notification batch; claims cold-start from this template (SandboxWarmPool replicas: 0), so nothing idles.
 apiVersion: extensions.agents.x-k8s.io/v1beta1
 kind: SandboxTemplate
 metadata:
@@ -10,9 +9,7 @@ spec:
   service: false
   # Required for the claim's env injection (ALERT_JSON, ALERT_NAME).
   envVarsInjectionPolicy: Allowed
-  # Managed: the controller owns one shared policy for every sandbox of this template.
-  # The default (managed, no rules) allows public internet egress only and blocks
-  # RFC1918, which would cut the sandbox off from grafana-mcp and the API server.
+  # Managed: controller owns one policy per template; default allows only public egress (blocks RFC1918, cutting off grafana-mcp and API server).
   networkPolicyManagement: Managed
   networkPolicy:
     egress:
@@ -56,11 +53,9 @@ spec:
         app.kubernetes.io/part-of: alert-triage
     spec:
       serviceAccountName: alert-triage-agent
-      # The controller defaults this to false for template-provisioned sandboxes;
-      # without it the agent has no kubectl access.
+      # Controller defaults false for template sandboxes; without it no kubectl access.
       automountServiceAccountToken: true
-      # Terminates a stuck investigation; the pod then reports Failed, which is what
-      # stops a hung run from holding one of the two claim slots.
+      # Terminates a stuck investigation; Failed frees the claim slot.
       activeDeadlineSeconds: 1200
       # Required to ever reach Succeeded (the default Always would keep it running).
       restartPolicy: Never
@@ -68,8 +63,7 @@ spec:
         seccompProfile:
           type: RuntimeDefault
       initContainers:
-        # pi itself is installed by entrypoint.sh, after the gate: a suppressed flap must not
-        # pay for it (~16s of npm).
+        # pi is installed by entrypoint.sh after the gate so a suppressed flap does not pay for npm (~16s).
         - name: install-kubectl
           # Matches kubernetes_version in infra/env.hcl (read-only kubectl for RCA).
           env:
@@ -89,8 +83,7 @@ spec:
               mountPath: /opt/pi
           securityContext:
             allowPrivilegeEscalation: false
-            # curlimages/curl runs as uid 100, which cannot write into the root-owned
-            # shared volume; this container only downloads one pinned binary.
+            # curlimages/curl runs as uid 100 and cannot write the root-owned shared volume.
             runAsUser: 0
             runAsGroup: 0
           # New workload (2026-10-18): initial estimate; re-measure two weeks after cutover.
@@ -144,8 +137,7 @@ spec:
               mountPath: /etc/triage
           securityContext:
             allowPrivilegeEscalation: false
-          # New workload (2026-10-18): initial estimate; re-measure two weeks after
-          # cutover. Node runtime + a pi session with 2-3 tool round trips.
+          # New workload (2026-10-18): initial estimate; re-measure after two weeks.
           resources:
             requests:
               cpu: 100m

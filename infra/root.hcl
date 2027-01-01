@@ -4,7 +4,7 @@ locals {
 }
 
 terraform {
-  # Sync gitignored credential artifacts with the bucket so fresh checkouts plan clean; a missing object is a cache miss (plan shows create, apply regenerates + re-uploads).
+  # Sync gitignored credential artifacts with the bucket so fresh checkouts plan clean.
   before_hook "sync_artifacts_download" {
     commands = ["plan", "apply"]
     execute  = ["${get_parent_terragrunt_dir()}/scripts/sync-artifacts.sh", "download"]
@@ -31,7 +31,6 @@ remote_state {
 
     endpoint = local.secrets.seaweedfs_endpoint
 
-    # S3-compatible settings
     skip_credentials_validation = true
     skip_requesting_account_id  = true
     skip_metadata_api_check     = true
@@ -42,7 +41,6 @@ remote_state {
     secret_key = local.secrets.seaweedfs_secret_key
   }
 
-  # Encrypt state at rest (OpenTofu encryption block).
   encryption = {
     key_provider = "pbkdf2"
     passphrase   = local.secrets.state_encryption_passphrase

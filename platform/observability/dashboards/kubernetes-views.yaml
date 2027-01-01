@@ -1,5 +1,4 @@
-# dotdc/grafana-dashboards-kubernetes Views suite (grafana.com 15757-15760).
-# `revision` omitted on purpose: the operator re-resolves the newest revision each reconcile.
+# dotdc/grafana-dashboards-kubernetes Views suite (grafana.com 15757-15760); `revision` omitted so the operator re-resolves the newest each reconcile.
 ---
 apiVersion: grafana.integreatly.org/v1beta1
 kind: GrafanaDashboard

@@ -1,36 +1,24 @@
 # Infra (Terragrunt)
 
-Terragrunt orchestrates the separate Terraform/OpenTofu projects (units) in this
-directory. `apply --all` runs `cluster` first, then `viewer-kubeconfig` and
-`addons` (independent siblings), then `argocd-config` (`grafana-cloud-config`
-is order-independent and runs in parallel).
+Terragrunt drives the Terraform/OpenTofu units here. `apply --all` order: `cluster`, then `viewer-kubeconfig` + `addons` in parallel, then `argocd-config`; `grafana-cloud-config` runs in parallel (no cluster dependency). `destroy --all` reverses.
 
 | Unit                   | Purpose                                                                  |
 |------------------------|--------------------------------------------------------------------------|
 | `cluster`              | Talos cluster + Cilium (kube-proxy-free, L2 LB, Gateway API CRDs)        |
-| `viewer-kubeconfig`    | Mints the view-only `viewer@talos-cluster` client cert (CSR API) + kubeconfig |
+| `viewer-kubeconfig`    | View-only `viewer@talos-cluster` client cert (CSR API) + kubeconfig      |
 | `addons`               | Installs ArgoCD, Cert Manager and ExternalDNS to bootstrap ArgoCD        |
-| `grafana-cloud-config` | Grafana Cloud **watchdog** (Talos folder, PVE-maintenance dashboard + rules, cluster-heartbeat rule) via the grafana/grafana provider; no cluster dependency |
-| `argocd-config`        | Configures ArgoCD resources (ApplicationSets, including the private windrunner-apps repo/project); runs after ArgoCD exists |
+| `grafana-cloud-config` | Grafana Cloud **watchdog** (Talos folder, PVE-maintenance dashboard + rules, cluster-heartbeat rule) via grafana/grafana; no cluster dependency |
+| `argocd-config`        | ArgoCD ApplicationSets + private windrunner-apps repo/project; runs after ArgoCD exists |
 
-Run everything with one command from this directory:
+`argocd-config` holds the ApplicationSets (not `addons`) so a from-scratch apply never uses the argocd provider before ArgoCD exists.
 
 ```sh
 terragrunt apply --all --provider-cache  # or: plan, validate, destroy
 ```
 
-`apply --all` runs `cluster` first, then `viewer-kubeconfig` and `addons`
-(independent siblings: `viewer-kubeconfig` needs the API up to mint the
-viewer cert, `addons` installs ArgoCD), then `argocd-config` (once ArgoCD is
-up); `destroy --all` reverses that. Keeping the ApplicationSets
-in `argocd-config` (not `addons`) means a from-scratch apply never tries to use
-the argocd provider before ArgoCD exists.
-
 ## Tooling
 
-- [**Terragrunt**](https://terragrunt.com/)
-- [**OpenTofu**](https://opentofu.org/) (or [Terraform](https://developer.hashicorp.com/terraform))
-- [**SOPS**](https://getsops.io/) + [**age**](https://github.com/FiloSottile/age) for committing secrets
+[Terragrunt](https://terragrunt.com/), [OpenTofu](https://opentofu.org/) (or [Terraform](https://developer.hashicorp.com/terraform)), [SOPS](https://getsops.io/) + [age](https://github.com/FiloSottile/age) for secrets.
 
 ## Layout
 
@@ -57,16 +45,7 @@ infra/
 
 ## Secrets (SOPS + AGE)
 
-- One encrypted file for all units: `infra/secrets.sops.yaml` (scalars only).
-  (`.sops.yaml` at the repo root holds the recipients / creation rules.)
-- The nested `openbao_kv` dict lives separately in `infra/openbao-kv.sops.yaml`:
-  `sops exec-env` (used by the ansible playbooks to unwrap `secrets.sops.yaml`
-  into env vars) rejects complex values, so one nested key there would break
-  every wrapped playbook.
-- The **private** AGE key is NOT in git: it lives at
-  `~/.config/sops/age/keys.txt` (override with `SOPS_AGE_KEY_FILE`).
-
-Edit/decrypt:
+Scalars live in `infra/secrets.sops.yaml`; `.sops.yaml` at the repo root holds recipients/creation rules. The nested `openbao_kv` dict lives in `infra/openbao-kv.sops.yaml` because `sops exec-env` (used by ansible playbooks) rejects complex values, so one nested key breaks every wrapped playbook. The private AGE key is not in git; it lives at `~/.config/sops/age/keys.txt` (override `SOPS_AGE_KEY_FILE`).
 
 ```sh
 cd infra
@@ -74,60 +53,20 @@ sops secrets.sops.yaml           # open in $EDITOR, re-encrypts on save
 sops --decrypt secrets.sops.yaml
 ```
 
-Terragrunt resolves all inputs (and decrypts secrets) via `infra/env.hcl`, which
-each unit's `terragrunt.hcl` reads with `read_terragrunt_config(...)`.
+`infra/env.hcl` resolves all inputs and decrypts secrets; each unit's `terragrunt.hcl` reads it via `read_terragrunt_config(...)`.
 
-## Artifact sync (bucket + machine-invariant credential home)
+## Artifact sync
 
-Two things made these files noisy in plans: `artifacts/` is
-gitignored (fresh checkout has no files), and state stores each
-`local_sensitive_file`'s **absolute `filename`** — a checkout path differs per
-machine and per Atlantis workspace, so plans outside the last-applied
-workspace dropped the resource and re-planned it as a create. The fix has two
-parts, both inherited from `root.hcl` hooks running `scripts/sync-artifacts.sh`:
+`artifacts/` is gitignored (fresh checkouts lack the files), and state records each `local_sensitive_file`'s absolute `filename`, so per-machine/per-workspace paths plan creates elsewhere. `root.hcl` hooks run `scripts/sync-artifacts.sh`:
 
-- **Canonical home**: `kubeconfig`/`talosconfig`/`viewer-kubeconfig` and the
-  two rendered inline manifests (`cilium-manifest.yaml`,
-  `gateway-api-crds-manifest.yaml`) live in
-  `credentials_dir` (`/var/tmp/homelab-artifacts`, defined once in `env.hcl`,
-  mirrored in the script — the test asserts they match). That path is
-  identical on every machine, so once state records it, every workspace plans
-  against the same filename. Files are `0600` in a `0700` directory, readable
-  only by the user that runs Terragrunt. `artifacts/`
-  holds symlinks the script manages, so `kubectl`/`kubeconfig_path` paths are
-  unchanged.
-- **Bucket sync**: `before_hook` (plan + apply) runs `download` — GETs the
-  five objects from the bucket's `artifacts/` prefix into the canonical home
-  and (re)creates the symlinks; `after_hook` (apply) runs `upload` — PUTs them
-  back after a successful apply. Legacy real files in `artifacts/` are adopted
-  into the canonical home on the next run.
+- **Canonical home**: `kubeconfig`, `talosconfig`, `viewer-kubeconfig`, `cilium-manifest.yaml`, `gateway-api-crds-manifest.yaml` live in `credentials_dir` (`/var/tmp/homelab-artifacts`, defined in `env.hcl`, mirrored in the script, asserted equal by the test), identical everywhere. Files are `0600` in a `0700` dir owned by the Terragrunt user. `artifacts/` holds script-managed symlinks, keeping `kubectl`/`kubeconfig_path` paths unchanged.
+- **Bucket sync**: `before_hook` (plan + apply) runs `download` (GETs the five objects from bucket `artifacts/` into the home, recreates symlinks); `after_hook` (apply) runs `upload` (PUTs them back on success). Legacy real files in `artifacts/` are adopted next run.
 
-In Atlantis that home is a `1Gi` `local-path` PVC (`atlantis-credentials`,
-mounted at `/var/tmp/homelab-artifacts` by `platform/atlantis/application.yaml`),
-so a pod roll no longer empties it; the bucket leg is what heals a fresh PVC or
-a host whose `/var/tmp` was pruned.
+Atlantis mounts a `1Gi` `local-path` PVC (`atlantis-credentials`) at `/var/tmp/homelab-artifacts` (`platform/atlantis/application.yaml`), so pod rolls don't empty it; the bucket leg heals a fresh PVC or pruned `/var/tmp`.
 
-A missing bucket object is a cache miss, not an error: download exits 0, plan
-shows create, apply regenerates the file and the after_hook re-uploads it —
-self-healing with no manual bootstrap. Credentials come from
-`secrets.sops.yaml` via `sops` and reach `curl` through a stdin config (never
-argv); the script is silent on success so no file contents can surface in
-Atlantis output. Files sit plaintext in the bucket — same trust boundary as
-remote state, whose credentials are SOPS-protected. The cilium/gateway-api
-inline manifests are synced too: without that, a plan in a fresh checkout
-planned them as creates on every run. `artifacts/` stays
-gitignored; nothing here changes the no-committed-secrets guardrail.
+A missing bucket object is a cache miss: download exits 0, plan shows create, apply regenerates and after_hook re-uploads. Credentials come from `secrets.sops.yaml` via `sops` to `curl` through a stdin config (never argv); success is silent so contents can't surface in Atlantis output. Files sit plaintext in the bucket (same trust boundary as remote state). The cilium/gateway-api manifests sync too, or fresh checkouts plan creates every run. `artifacts/` stays gitignored; no secrets committed.
 
-One-time transition: state written before the canonical home existed points
-at a workspace-specific path, so the first apply after this change re-creates
-the files at `/var/tmp/homelab-artifacts/` (a create in that one plan).
-Every plan after that is workspace-independent.
-
-`.github/scripts/test-artifact-sync.sh` asserts the hook wiring, that the
-script's key set matches the `local_sensitive_file` filenames and its
-`CREDENTIALS_DIR` matches `env.hcl` on every run, then does a live PUT/GET +
-adoption/symlink round-trip under a disposable test prefix when the age key is
-available.
+`.github/scripts/test-artifact-sync.sh` asserts hook wiring, that the script key set matches `local_sensitive_file` filenames and `CREDENTIALS_DIR` matches `env.hcl`, then runs a live PUT/GET + adoption/symlink round-trip under a disposable prefix when the age key is available.
 
 ## Typical workflows
 
@@ -139,11 +78,9 @@ terragrunt apply --all      # apply all
 terragrunt destroy --all    # tear down all
 ```
 
-No `KUBECONFIG` export is needed, as the `addons`/`viewer-kubeconfig`/`argocd-config`
-providers resolve the cluster connection from the kubeconfig the `cluster` unit
-writes (`cluster/artifacts/kubeconfig`) via `env.hcl`'s `kubeconfig_path`.
+No `KUBECONFIG` export needed: the `addons`/`viewer-kubeconfig`/`argocd-config` providers read `cluster/artifacts/kubeconfig` via `env.hcl`'s `kubeconfig_path`.
 
-To operate on a single unit:
+Single unit:
 
 ```sh
 cd infra/cluster        && terragrunt apply
@@ -155,28 +92,12 @@ cd infra/grafana-cloud-config && terragrunt apply
 
 ## View-only cluster access (viewer-kubeconfig)
 
-A view-only user `viewer@talos-cluster` exists for read-only cluster access.
+`viewer@talos-cluster` has read-only access:
 
-- **Grants** (`../platform/cluster-viewer/rbac.yaml`, ArgoCD-managed): everything
-  the built-in `view` ClusterRole grants (`get`/`list`/`watch` on all standard
-  workload resources, including chart-provided view rules, e.g. cert-manager)
-  via the `rbac.authorization.k8s.io/aggregate-to-view` aggregation label. The
-  aggregation is live: any future ClusterRole labeled `aggregate-to-view` (e.g.
-  a chart view role) extends the viewer automatically, exactly as it does
-  `view`.
-- **Excluded**: Secrets (no `get`/`list`/`watch` at all; `list` returns full
-  Secret objects including `data` and service-account tokens, so any Secrets
-  verb would expose their contents; even secret names stay hidden), RBAC
-  resources (roles, role bindings, cluster roles), Nodes, and custom resources
-  without view rules (e.g. Longhorn CRs). Plain config resources are readable
-  via the standard `view` rules: ConfigMaps, ServiceAccounts, pod logs and
-  Events; treat them as non-secret.
+- **Grants** (`../platform/cluster-viewer/rbac.yaml`, ArgoCD-managed): built-in `view` ClusterRole rules (`get`/`list`/`watch` on standard workload resources, including chart view rules like cert-manager's) via the `rbac.authorization.k8s.io/aggregate-to-view` label; aggregation is live, so future labeled ClusterRoles extend the viewer automatically.
+- **Excluded**: Secrets (`get`/`list`/`watch` forbidden; `list` returns full Secret objects with `data` and service-account tokens, and names stay hidden), RBAC resources (roles, role bindings, cluster roles), Nodes, and custom resources without view rules (e.g. Longhorn CRs). ConfigMaps, ServiceAccounts, pod logs and Events are readable via `view`; treat them as non-secret.
 
-The unit mints a client cert for CN `viewer@talos-cluster` via the standard
-Kubernetes CSR API (signed by kube-controller-manager; the CA key never leaves
-the control plane) and writes the kubeconfig to
-`cluster/artifacts/viewer-kubeconfig` (gitignored, next to the admin
-kubeconfig):
+The unit mints a CSR-API client cert for CN `viewer@talos-cluster` (signed by kube-controller-manager; the CA key never leaves the control plane) and writes the gitignored kubeconfig to `cluster/artifacts/viewer-kubeconfig` next to the admin kubeconfig:
 
 ```sh
 cd infra
@@ -186,16 +107,6 @@ kubectl --kubeconfig=cluster/artifacts/viewer-kubeconfig get secrets -A  # Forbi
 kubectl --kubeconfig=cluster/artifacts/viewer-kubeconfig get roles -A    # Forbidden
 ```
 
-A standalone `terragrunt apply --terragrunt-working-dir viewer-kubeconfig` works
-too, but only after the cluster unit has been applied once with the new outputs
-(its state must carry `kubernetes_ca_certificate`/`kubernetes_host`; otherwise
-the unit fails with a precondition error).
+Standalone `terragrunt apply --terragrunt-working-dir viewer-kubeconfig` works only after the cluster unit has been applied once with the new outputs (state must carry `kubernetes_ca_certificate`/`kubernetes_host`, else a precondition error).
 
-The client cert is valid ~1 year (kube-controller-manager default signing
-duration). Renewal is not automatic and a plain re-apply is a no-op (the CSR
-resource has no expiry rotation): force a fresh CSR with
-`terragrunt apply -replace=kubernetes_certificate_signing_request_v1.viewer`
-(same key, new cert), or destroy and re-apply the unit to also rotate the key.
-If an apply ever fails with `AlreadyExists` on the CSR, delete the stale object
-first (`kubectl delete csr cluster-viewer-tls`). The cert grants nothing until
-the `cluster-viewer` RBAC lands via ArgoCD after merge to main.
+The cert is valid ~1 year (kube-controller-manager default); renewal is not automatic and re-apply is a no-op (no CSR expiry rotation). Force a fresh CSR with `terragrunt apply -replace=kubernetes_certificate_signing_request_v1.viewer` (same key, new cert), or destroy and re-apply to rotate the key. On an `AlreadyExists` CSR apply failure, delete it first (`kubectl delete csr cluster-viewer-tls`). It grants nothing until `cluster-viewer` RBAC lands via ArgoCD after merge to main.

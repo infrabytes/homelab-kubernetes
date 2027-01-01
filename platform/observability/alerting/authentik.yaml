@@ -1,5 +1,5 @@
-# Identity provider for every SSO client plus its config-as-code worker: a silent scrape target or a
-# stuck task queue is what to page on. Backlog threshold is a first estimate (2026-10-25).
+# Identity provider for every SSO client plus its config-as-code worker: a silent scrape target or stuck task queue is what
+# to page on (backlog threshold is a first estimate, 2026-10-25).
 apiVersion: grafana.integreatly.org/v1beta1
 kind: GrafanaAlertRuleGroup
 metadata:
@@ -34,8 +34,8 @@ spec:
             datasource:
               type: prometheus
               uid: victoriametrics
-            # Scrape jobs are authentik-server-metrics and authentik-worker-metrics (verified on the
-            # live cluster), not <namespace>/<monitor>. absent() keeps a dropped target from going silent.
+            # Scrape jobs are authentik-server-metrics and authentik-worker-metrics, not <namespace>/<monitor>;
+            # absent() keeps a dropped target from going silent.
             expr: 'up{job=~"authentik-(server|worker)-metrics"} == bool 0 or absent(up{job=~"authentik-(server|worker)-metrics"})'
             instant: true
             intervalMs: 1000

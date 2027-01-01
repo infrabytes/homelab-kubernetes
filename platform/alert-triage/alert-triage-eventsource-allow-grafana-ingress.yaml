@@ -1,6 +1,5 @@
 ---
-# The Grafana alertmanager is the only real client: it posts notifications to the
-# webhook EventSource. Nothing else in the cluster needs this port.
+# Grafana alertmanager is the only client posting notifications to the webhook EventSource.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

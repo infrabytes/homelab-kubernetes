@@ -31,8 +31,7 @@ spec:
         app.kubernetes.io/part-of: alert-triage
     spec:
       automountServiceAccountToken: false
-      # Backstop when the workflow is gone (cancelled job): 20 min, past which the pod reports
-      # Failed and the claim TTL collects it. A live workflow stops waiting after six minutes.
+      # Backstop if the workflow is cancelled: 20 min, after which the pod reports Failed and the claim TTL collects it (a live workflow gives up at 6 min).
       activeDeadlineSeconds: 1200
       restartPolicy: Never
       securityContext:

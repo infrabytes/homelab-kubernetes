@@ -1,14 +1,6 @@
-# Talos applies inline manifests only once: the manifest apply controller skips
-# every object already in the bootstrap inventory and backfills the inventory
-# for objects that already exist, so chart bumps and values changes never reach
-# objects that are already running. These steps close that gap by applying the
-# renders to the running cluster after the config apply.
-# --field-manager=talos matches the manager Talos itself applies with, so the
-# two never fight over field ownership.
-#
-# credentials_dir, not the checkout's artifacts/: local_sensitive_file stores the
-# absolute filename and drops the resource when the file is missing, so a
-# workspace-specific path would re-plan a create in every fresh checkout.
+# Talos applies inline manifests once only, so chart bumps never reach running objects;
+# these steps re-apply the renders. --field-manager=talos matches Talos's own field ownership.
+# credentials_dir keeps absolute paths stable across checkouts/workspaces.
 resource "local_sensitive_file" "cilium_manifest" {
   content  = data.helm_template.cilium.manifest
   filename = "${var.credentials_dir}/cilium-manifest.yaml"

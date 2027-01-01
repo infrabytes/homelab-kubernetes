@@ -1,6 +1,5 @@
 ---
-# NATS clients: this namespace's EventSource and Sensor pods only (policies match the
-# destination pod and its container port, so this is 4222 and not the Service's 4222/443).
+# NATS clients: this namespace's EventSource and Sensor pods only; container port 4222 (not the Service's 4222/443).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
