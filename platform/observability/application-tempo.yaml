@@ -15,13 +15,13 @@ spec:
         tempo:
           retention: 72h
           reportingEnabled: false
-          # New component (2027-01-01): initial estimate; re-measure after two weeks.
+          # Sizing 2027-01-01 (~1.5h, one OOMKill): p95 320Mi, peak >512Mi -> 512Mi/1Gi; re-measure after two weeks.
           resources:
             requests:
               cpu: 100m
-              memory: 256Mi
-            limits:
               memory: 512Mi
+            limits:
+              memory: 1Gi
         # NFS export squashes to 65534, so kubelet's fsGroup chown never matches (same as loki).
         securityContext:
           runAsUser: 10001
