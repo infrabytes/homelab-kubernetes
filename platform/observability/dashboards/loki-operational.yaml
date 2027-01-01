@@ -1,8 +1,5 @@
-# Loki chart 7.7.0 dashboard loki-operational.json (vendored). Job matchers are broadened from the
-# chart's distributed jobs (...-read/-write/ingester) to $namespace/loki, the SingleBinary
-# ServiceMonitor job; the CR variable overrides pin datasource, cluster and namespace.
-# Optional backend rows (memcached, consul, bigtable, cloud object stores, dynamo) are pruned
-# because this stack runs Loki SingleBinary on filesystem storage.
+# Loki chart 7.7.0 dashboard (vendored); job matchers broadened to $namespace/loki (SingleBinary ServiceMonitor).
+# Optional backend rows pruned (SingleBinary on filesystem storage).
 ---
 apiVersion: v1
 kind: ConfigMap

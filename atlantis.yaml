@@ -1,24 +1,11 @@
 version: 3
 automerge: true
-# A failed group must not let the next group run (a broken `cluster` apply must
-# not be followed by `addons`/`argocd-config`).
 abort_on_execution_order_fail: true
-# undiverged blocks applies of plans computed against an older main: a stale apply silently reverts the sibling merge (#228).
-# Every project pins OpenTofu explicitly: without a distribution Atlantis looks
-# for *Terraform*, re-resolves the newest release allowed by each unit's
-# `required_version` on every plan, and fails the whole plan when its downloader
-# rejects HashiCorp's content-type (`unexpected content-type: binary/octet-stream`).
-# The version must match the tofu the chart's initConfig installs into /plugins
-# (platform/atlantis/application.yaml) and its defaultTFVersion; bump all three
-# together.
-#
-# execution_order_group mirrors the Terragrunt DAG (cluster -> viewer-kubeconfig
-# /addons -> argocd-config); Atlantis sorts plans AND applies by it, which is the
-# only thing that orders a global `atlantis apply` (project order in this file
-# does not). Keep the groups in sync when adding a unit. Do NOT add `depends_on`:
-# combined with execution_order_group it blocks the *first* global apply with
-# "Can't apply your project unless you apply its dependencies"
-# (runatlantis/atlantis#5791), and on its own it does not order applies.
+# undiverged blocks applies of plans computed against an older main (a stale apply silently reverts the sibling merge, #228).
+# Pin OpenTofu explicitly: without a distribution Atlantis resolves Terraform and fails on HashiCorp's content type.
+# Keep terraform_version matched to the chart initConfig tofu and defaultTFVersion (platform/atlantis/application.yaml).
+# execution_order_group mirrors the Terragrunt DAG and orders both plans and applies; keep groups in sync when adding a unit.
+# Never add `depends_on`: with groups it blocks the first global apply (runatlantis/atlantis#5791).
 projects:
   - name: cluster
     dir: infra/cluster
@@ -60,9 +47,7 @@ projects:
     autoplan:
       when_modified: ["../env.hcl", "../root.hcl", "*.tf", "*.hcl"]
       enabled: true
-  # After addons (group 2): needs the OpenBaoCluster ArgoCD synced (self-init
-  # finished + the AppRole created by OIDC login). On a cold bootstrap the
-  # first plan fails until that happened; `atlantis plan` again.
+  # After addons: needs the OpenBaoCluster synced (self-init + AppRole); on a cold bootstrap re-run `atlantis plan`.
   - name: openbao-config
     dir: infra/openbao-config
     workflow: terragrunt
@@ -73,8 +58,7 @@ projects:
     autoplan:
       when_modified: ["../env.hcl", "../root.hcl", "*.tf", "*.hcl", "../argocd/tenants/tenants.json"]
       enabled: true
-  # Order-independent (Grafana Cloud API, no cluster dependency): last group so
-  # its failure cannot abort the cluster units.
+  # Order-independent (Grafana Cloud API): last group so its failure aborts nothing.
   - name: grafana-cloud-config
     dir: infra/grafana-cloud-config
     workflow: terragrunt

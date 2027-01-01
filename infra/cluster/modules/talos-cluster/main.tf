@@ -1,20 +1,14 @@
 resource "talos_machine_secrets" "this" {}
 
 locals {
-  # Talos 1.14+ generates a multi-document machine config: install, network,
-  # kubelet, CNI and kube-proxy settings live in separate documents, and
-  # v1alpha1 patches for those fields conflict with them. All patches target
-  # the new documents.
-
-  # Per-node config patches, applied at machine-config generation time so each
-  # node's rendered configuration is complete before it reaches talos_machine.
+  # Talos 1.14+ multi-document config: v1alpha1 patches must target the new documents,
+  # applied at generation time before the config reaches talos_machine.
   config_patches = {
     for key, node in var.nodes : key => concat(
       [
         templatefile("${path.module}/templates/node-config.yaml.tmpl", {
           hostname = node.hostname
-          # Fall back to /dev/sda (the provider's generate default) so the
-          # UnattendedInstallConfig selector is always set.
+          # Fall back to /dev/sda so the UnattendedInstallConfig selector is always set.
           install_disk   = node.install_disk == null || node.install_disk == "" ? "/dev/sda" : node.install_disk
           install_img    = node.install_img
           ip_address     = format("%s/%d", node.ipv4_address, node.ipv4_prefix)
@@ -25,8 +19,7 @@ locals {
           node_taints    = node.node_taints
         })
       ],
-      # Stream Talos service logs as json_lines over TCP to the node's own IP,
-      # where the k8s-monitoring Alloy DaemonSet listens (hostNetwork).
+      # Stream Talos logs as json_lines to Alloy on the node IP (hostNetwork).
       # https://docs.siderolabs.com/talos/v1.14/configure-your-talos-cluster/logging-and-telemetry/logging
       var.talos_log_enabled ? [
         yamlencode({
@@ -43,11 +36,7 @@ locals {
           }
         })
       ] : [],
-      # Disable Talos's built-in CNI (Flannel) and kube-proxy: Cilium (inline
-      # manifest on controlplanes) is the only CNI with
-      # kubeProxyReplacement=true (required for L2 announcements). Both live
-      # in controlplane-only documents; the generated config has neither on
-      # workers.
+      # Controlplanes only: disable Flannel and kube-proxy (Cilium replaces both; L2 needs kube-proxy replacement).
       node.role == "controlplane" ? [
         yamlencode({
           apiVersion = "v1alpha1"
@@ -60,8 +49,7 @@ locals {
           enabled    = false
         })
       ] : [],
-      # Kubelet serving-cert rotation so kubelets get CA-signed serving certs
-      # (no --kubelet-insecure-tls for metrics-server):
+      # Rotate kubelet serving certs so metrics-server needs no --kubelet-insecure-tls.
       # https://docs.siderolabs.com/kubernetes-guides/monitoring-and-observability/deploy-metrics-server
       [
         yamlencode({
@@ -72,8 +60,7 @@ locals {
           }
         })
       ],
-      # Spegel P2P image mirroring: retain unpacked layers so nodes can serve
-      # images to peers.
+      # Retain unpacked layers so nodes can serve images to peers (Spegel).
       # https://docs.siderolabs.com/kubernetes-guides/advanced-guides/spegel
       [
         yamlencode({
@@ -88,8 +75,7 @@ locals {
           }
         })
       ],
-      # Encrypted swap device on the dedicated scsi2 disk (entire disk is used as
-      # swap, no minSize/maxSize) + zswap compressed swap cache, on all nodes.
+      # Encrypted swap on the whole scsi2 disk + zswap, on all nodes.
       # https://docs.siderolabs.com/talos/v1.14/configure-your-talos-cluster/storage-and-disk-management/swap
       [
         yamlencode({
@@ -100,17 +86,14 @@ locals {
             diskSelector = {
               match = "'/dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_drive-scsi2' in disk.symlinks"
             }
-            # minSize only: maxSize unset => Talos grows the partition to fill the
-            # entire disk (no leftover space). minSize acts as a floor.
+            # minSize is a floor; maxSize unset grows to fill the disk.
             minSize = "3GiB"
           }
           encryption = {
             provider = "luks2"
             keys = [
               {
-                # nodeID: key derived from node UUID + partition label. TPM keys
-                # require a Secure Boot UKI (pcrpkey in /.extra), which this
-                # non-secureboot cluster doesn't have.
+                # nodeID key (node UUID + partition label); TPM needs a Secure Boot UKI, which this cluster lacks.
                 slot   = 0
                 nodeID = {}
               }
@@ -126,7 +109,7 @@ locals {
           shrinkerEnabled = true
         })
       ],
-      # Let the kubelet use swap:
+      # Let the kubelet use swap.
       # https://docs.siderolabs.com/talos/v1.14/configure-your-talos-cluster/storage-and-disk-management/swap#kubernetes-and-swap
       [
         yamlencode({
@@ -139,9 +122,7 @@ locals {
           }
         })
       ],
-      # Worker-only Longhorn storage disk: Talos carves the dedicated scsi1
-      # disk into a volume mounted at /var/mnt/longhorn (the UserVolumeConfig
-      # data path the Longhorn Helm chart uses as its default).
+      # Worker-only Longhorn disk: scsi1 mounted at /var/mnt/longhorn.
       # https://docs.siderolabs.com/kubernetes-guides/csi/longhorn
       node.role == "worker" ? [
         yamlencode({
@@ -156,12 +137,9 @@ locals {
           }
         })
       ] : [],
-      # Controlplane-only inline manifests, applied in order: Gateway API CRDs
-      # (must exist before the Cilium gateway controller starts) then Cilium.
-      # Identical content on every controlplane (per the Sidero docs); each
-      # manifest is its own KubeInlineManifestConfig document.
+      # Controlplane-only docs; inline manifests apply in order (Gateway API CRDs before Cilium).
       node.role == "controlplane" ? [
-        # Talos 1.15+ generates EtcdMemberConfig, which conflicts with .cluster.etcd.
+        # Talos 1.15+ EtcdMemberConfig replaces .cluster.etcd.
         # https://docs.siderolabs.com/kubernetes-guides/monitoring-and-observability/etcd-metrics
         yamlencode({
           apiVersion = "v1alpha1"
@@ -170,9 +148,7 @@ locals {
             "listen-metrics-urls" = "http://0.0.0.0:2381"
           }
         }),
-        # Talos replaces this document's whole `configuration` blob when
-        # merging the patch (verified), so the generated anonymous
-        # health-endpoint allowlist must be restated here.
+        # Talos replaces the whole `configuration` blob on merge (verified); restate the health allowlist.
         yamlencode({
           apiVersion = "v1alpha1"
           kind       = "KubeAuthenticationConfig"
@@ -218,8 +194,7 @@ locals {
   }
 }
 
-# kubernetes_version bakes the component image tags new nodes bootstrap
-# with; upgrading Kubernetes on running nodes is owned by talos_cluster.
+# kubernetes_version sets bootstrap image tags; running nodes upgrade via talos_cluster.
 data "talos_machine_configuration" "this" {
   for_each = var.nodes
 
@@ -232,37 +207,23 @@ data "talos_machine_configuration" "this" {
   config_patches     = local.config_patches[each.key]
 }
 
-# Admin kubeconfig derived straight from the machine secrets (no live call,
-# so it exists before bootstrap) for talos_machine's cordon+drain during OS
-# upgrades. Ephemeral + write-only: never persisted to state or disk. The
-# artifacts/ kubeconfig comes from the talos_cluster_kubeconfig resource below.
+# Ephemeral admin kubeconfig for cordon+drain; never persisted to state or disk.
 ephemeral "talos_cluster_kubeconfig" "drain" {
   cluster_name    = var.cluster_name
   machine_secrets = talos_machine_secrets.this.machine_secrets
   endpoint        = var.cluster_endpoint
 }
 
-# Ordering gate: a node's VM must exist before its machine config is applied.
-# Referencing module.proxmox_nodes.vm_ids through a resource keeps that edge
-# without a module-level depends_on, which deferred the machine/client
-# configuration data sources whenever a VM change was pending (unknown
-# talosconfig at plan, phantom talos_machine updates on every resize).
+# Ordering gate: VM before config apply. Keep as a resource edge; module-level depends_on
+# defers data sources on pending VM changes (unknown talosconfig at plan).
 resource "terraform_data" "node_vm" {
   for_each = var.vm_ids
   input    = each.value
 }
 
-# talos_machine applies the machine config and keeps the running Talos in
-# sync with `image`: on an image change it upgrades the OS in place first
-# (pull -> install -> cordon+drain -> reboot -> wait -> uncordon), then
-# applies the new config, so the upgraded node accepts the new kubelet
-# version. ignore_kubernetes_upgrade_drift keeps the Kubernetes component
-# image tags (owned by talos_cluster) out of the config-drift hash.
-# Controlplane and worker are separate resources so controlplanes always
-# install/upgrade before workers; workers serialize via -parallelism=1
-# (see terragrunt.hcl).
-# drain_timeout 20m: the provider's 5m default is shorter than Longhorn's
-# instance-manager teardown + replica relocation during a node upgrade.
+# Applies machine config and upgrades Talos in place on image change. ignore_kubernetes_upgrade_drift
+# keeps k8s image tags (owned by talos_cluster) out of the drift hash. Controlplanes before workers
+# (workers serialize via -parallelism=1); drain_timeout 20m > provider 5m for Longhorn teardown.
 resource "talos_machine" "controlplane" {
   for_each = { for k, v in var.nodes : k => v if v.role == "controlplane" }
 
@@ -298,10 +259,7 @@ locals {
   first_controlplane_ip = local.controlplane_ips[0]
 }
 
-# talos_cluster replaces talos_machine_bootstrap: bootstraps etcd
-# (idempotent: AlreadyExists is success) and owns Kubernetes upgrades via
-# Talos's upgrade-k8s procedure (sequential control-plane upgrades with
-# health gating, kubelet node-by-node, CoreDNS/kube-proxy manifests).
+# Bootstraps etcd (idempotent) and owns Kubernetes upgrades via Talos upgrade-k8s.
 resource "talos_cluster" "this" {
   depends_on = [
     talos_machine.controlplane,

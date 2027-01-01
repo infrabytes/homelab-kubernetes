@@ -1,12 +1,7 @@
-# GitHub Actions runner dashboard: which workflow jobs consume the pool, how jobs
-# fail, queue-vs-execution latency, pool saturation and per-pod resources. ARC
-# listener metrics carry organization/repository/event_name/job_name/job_result,
-# so workflow attribution here is the job key (this repo runs one job per
-# workflow); `runner-minutes` comes from the execution-duration histogram sum.
-# The failure columns are summed as `failed or (started * 0)` so a range without
-# failures keeps the column instead of dropping it from the join.
-# Run-level links come from the GitHub API datasource (platform/observability/
-# grafana-github-datasource.yaml); runner job lines come from Loki.
+# GitHub Actions runner dashboard: ARC listener metrics carry organization/repository/event_name/job_name/job_result, so
+# workflow attribution is the job key (one job per workflow); `runner-minutes` is the execution-duration histogram sum.
+# Failure columns are `failed or (started * 0)` so a range without failures keeps the column; run links come from the
+# GitHub API datasource, job lines from Loki.
 apiVersion: v1
 kind: ConfigMap
 metadata:

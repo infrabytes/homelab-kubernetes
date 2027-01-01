@@ -1,6 +1,5 @@
 ---
-# Egress for the webhook EventSource: DNS to resolve the EventBus Service, and the bus
-# itself. Once an Egress policy selects the pod, everything else is denied.
+# Webhook EventSource egress: DNS and the EventBus; selecting the pod denies everything else.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

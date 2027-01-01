@@ -1,6 +1,5 @@
-# kubernetes-mixin alerts (as shipped by kube-prometheus-stack), adapted: job/metrics_path
-# matchers dropped, namespace_{cpu,memory} recording rules inlined, info severities mapped to
-# warning. Expressions only return firing series, so the threshold fires on any result.
+# kubernetes-mixin alerts (from kube-prometheus-stack): job/metrics_path matchers dropped, namespace_{cpu,memory} recording
+# rules inlined, info severities mapped to warning. Expressions only return firing series.
 ---
 apiVersion: grafana.integreatly.org/v1beta1
 kind: GrafanaAlertRuleGroup

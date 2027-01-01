@@ -1,6 +1,5 @@
-# cf2cnp generates policies from live flows and has no authentication; SecurityPolicy cf2cnp
-# in security-policy.yaml gates every request through the authentik outpost
-# (authentik-outpost-cf2cnp in platform/authentik serves /outpost.goauthentik.io on this host).
+# cf2cnp has no authentication; SecurityPolicy cf2cnp in security-policy.yaml gates it through the authentik outpost
+# (authentik-outpost-cf2cnp serves /outpost.goauthentik.io).
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:

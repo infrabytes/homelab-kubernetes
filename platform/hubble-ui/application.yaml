@@ -33,7 +33,7 @@ spec:
                 enabled: true
               # The backend's FLOWS_API_ADDR defaults to "hubble-relay:80", so the UI must live in the relay's namespace.
               backend:
-                # Sizing: first pass, no history yet; re-measure after 2026-10-11 (repo convention: 32Mi floor, limit = max(1.5x request, 1.25x peak)).
+                # Sizing: first pass, no history yet; re-measure after 2026-10-11 (32Mi floor, limit = max(1.5x req, 1.25x peak)).
                 resources:
                   requests:
                     cpu: 10m

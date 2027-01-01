@@ -4,7 +4,7 @@ metadata:
   name: authentik-http-redirect
   namespace: authentik
   annotations:
-    # Same opt-out as route.yaml on the prefix v0.22+ reads (the legacy one is ignored): external-dns unions hostnames across routes, so an unannotated route still publishes this hostname.
+    # Same opt-out as route.yaml on the prefix v0.22+ reads (legacy one ignored): external-dns unions hostnames across routes.
     external-dns.kubernetes.io/controller: "manual-dns"
 spec:
   parentRefs:

@@ -1,7 +1,5 @@
-# Loki chart 7.7.0 dashboard loki-deletion.json (vendored). Job matchers are broadened from the
-# chart's distributed jobs (...-read/-write/ingester) to $namespace/loki, the SingleBinary
-# ServiceMonitor job; the CR variable overrides pin datasource, cluster and namespace.
-# Delete-request/processed/deleted-line panels are pruned: Loki 3.6 no longer exports those metrics.
+# Loki chart 7.7.0 dashboard (vendored); job matchers broadened to $namespace/loki (SingleBinary ServiceMonitor).
+# Delete panels pruned: Loki 3.6 no longer exports those metrics.
 ---
 apiVersion: v1
 kind: ConfigMap

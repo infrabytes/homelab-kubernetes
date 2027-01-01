@@ -1,144 +1,65 @@
 # addons: ArgoCD GitOps bootstrap
 
-Installs ArgoCD and the GitOps scaffolding after the Talos cluster exists.
+Installs ArgoCD and GitOps scaffolding after the Talos cluster exists.
 
 ## What it manages
 
-### **ArgoCD**
+### ArgoCD
 
-ClusterIP only; no LB, standalone Envoy Gateway fronts it  (`server.insecure` so ArgoCD
-serves plain HTTP behind the Gateway's TLS). Installs the ApplicationSet CRD +
-controller.
+ClusterIP only, no LB; standalone Envoy Gateway fronts it (`server.insecure`, plain HTTP behind Gateway TLS). Installs the ApplicationSet CRD + controller.
 
-### **ArgoCD authentication (SSO-only)**
+### ArgoCD authentication (SSO-only)
 
-Login is exclusively via **Authentik OIDC** (client id `argocd`, PKCE); no
-username/password login is offered. `argocd-cm` carries the `oidc.config`
-block and `argocd-secret` the matching `oidc.clientSecret`
-(`authentik_argocd_client_secret` from SOPS). The issuer name is LAN-only, so
-the chart's `global.hostAliases` pins `authentik.icaninto.space` to the VIP for
-the server's discovery, JWKS and token calls. The local `admin` account
-is disabled (`configs.cm."admin.enabled" = "false"`) and the only local account,
-`tf-bot`, has the `apiKey` capability (token generation) but **not** `login` —
-so the ArgoCD login page shows SSO only (ArgoCD hides the password form when no
-enabled account has the `login` capability).
+Login is exclusively **Authentik OIDC** (client id `argocd`, PKCE); no username/password. `argocd-cm` holds `oidc.config`, `argocd-secret` the matching `oidc.clientSecret` (`authentik_argocd_client_secret` from SOPS). The issuer is LAN-only, so `global.hostAliases` pins `authentik.icaninto.space` to the VIP for discovery, JWKS and token calls. `admin` is disabled (`configs.cm."admin.enabled" = "false"`); the only local account, `tf-bot`, has `apiKey` but not `login`, so ArgoCD hides the password form.
 
-The chart's embedded Dex is disabled (`dex.enabled = false`). ArgoCD v3.5 attaches
-its `DexRewriteURLRoundTripper` to the OIDC verifier whenever `dex.config` is set,
-without the `OIDCConfigRAW == ""` guard the login client has
-(`util/session/sessionmanager.go:170` vs `util/oidc/oidc.go:264`): the verifier
-then fetches Dex's JWKS instead of Authentik's and rejects every Authentik ID
-token on the signature check. Re-enable Dex only after upstream fixes it. The
-GitHub OAuth app the old Dex connector used is no longer needed; the repo webhook
-below is unrelated to login.
+Embedded Dex is disabled (`dex.enabled = false`). ArgoCD v3.5 attaches `DexRewriteURLRoundTripper` to the OIDC verifier whenever `dex.config` is set, without the `OIDCConfigRAW == ""` guard the login client has (`util/session/sessionmanager.go:170` vs `util/oidc/oidc.go:264`): the verifier fetches Dex's JWKS instead of Authentik's and rejects every Authentik ID token on the signature check. Re-enable only after an upstream fix. No GitHub OAuth app is needed; the webhook below is unrelated to login.
 
-- RBAC is configured in `../env.hcl` (`addons.argocd_rbac`): `policy.default`,
-  the OIDC `scopes`, and the `policy.csv` lines (any ArgoCD RBAC syntax —
-  users, roles, project-scoped grants). The unit only prepends the mandatory
-  `p, tf-bot, *, *, *, allow` line (the argocd-config provider authenticates
-  as `tf-bot`, so it must always be allowed; a role binding would also match
-  any SSO scope named `tf-bot`, per the RBAC docs).
-- The admin password is still set deterministically on the chart
-  (`configs.secret.argocdServerAdminPassword`, a bcrypt of the SOPS plaintext)
-  so the argocd provider in `../argocd-config` can bootstrap before SSO
-  variables exist, but the account is disabled once `argocd_tf_token` is set.
-- **`argocd_tf_token`**: long-lived API token for `tf-bot`, generated with
-  `argocd account generate-token --account tf-bot` (while admin login still
-  works, i.e. before the token is stored in SOPS). Stored in
-  `../secrets.sops.yaml`. When it's set, the `admin.enabled=false` flip is
-  applied and the argocd provider switches to token auth; while it's empty the
-  provider falls back to the admin password (fresh bootstrap).
+- RBAC is in `../env.hcl` (`addons.argocd_rbac`): `policy.default`, OIDC `scopes`, `policy.csv` lines (any ArgoCD RBAC syntax). The unit prepends `p, tf-bot, *, *, *, allow` (the argocd-config provider authenticates as `tf-bot`; a role binding would also match any SSO scope named `tf-bot`, per the RBAC docs).
+- The chart sets a deterministic admin password (`configs.secret.argocdServerAdminPassword`, bcrypt of the SOPS plaintext) so the argocd provider in `../argocd-config` can bootstrap before SSO variables exist; the account disables once `argocd_tf_token` is set.
+- **`argocd_tf_token`**: long-lived `tf-bot` API token, generated with `argocd account generate-token --account tf-bot` (while admin login still works, before it is in SOPS), stored in `../secrets.sops.yaml`. Set: `admin.enabled=false` applies and the provider uses token auth; empty: the provider falls back to the admin password.
 
-### **ArgoCD GitHub webhook**
+### ArgoCD GitHub webhook
 
-The API server accepts GitHub webhook events at
-`https://argocd.icaninto.space/api/webhook`, so a push to the gitops repo (or
-any other repo with a webhook pointing there) refreshes the matching
-Applications within seconds instead of waiting for the 3-minute poll.
+The API server accepts GitHub webhooks at `https://argocd.icaninto.space/api/webhook`, so a push (to the gitops repo or any repo pointing a webhook there) refreshes matching Applications within seconds instead of the 3-minute poll.
 
-- **Shared secret** (required, the endpoint is publicly reachable):
-  `argocd_webhook_secret` (SOPS) is written into `argocd-secret` as
-  `webhook.github.secret` by this unit. GitHub signs every delivery with
-  `X-Hub-Signature-256`; ArgoCD rejects events with an invalid signature
-  (HTTP 401). Without a secret configured ArgoCD would still accept
-  unauthenticated events (they only trigger a refresh, but are an open
-  DDoS/refresh-flood surface).
-- **Payload cap**: `webhook.maxPayloadSizeMB = "1"` in `argocd-cm` — the
-  `/api/webhook` endpoint has no rate limiting, so request bodies are capped
-  well below the 50MB default (DDoS hardening; GitHub push payloads carry only
-  commit metadata and stay far below 1MB).
+- **Shared secret** (required; endpoint is public): `argocd_webhook_secret` (SOPS) is written into `argocd-secret` as `webhook.github.secret`. GitHub signs deliveries with `X-Hub-Signature-256`; ArgoCD rejects invalid signatures (HTTP 401). Without a secret ArgoCD accepts unauthenticated events (refresh only, but an open refresh-flood surface).
+- **Payload cap**: `webhook.maxPayloadSizeMB = "1"` in `argocd-cm` — `/api/webhook` has no rate limiting, so bodies are capped well below the 50MB default (DDoS hardening; GitHub push payloads stay far below 1MB).
 
 GitHub side (repo → Settings → Webhooks → Add webhook):
 
 1. Payload URL: `https://argocd.icaninto.space/api/webhook`
-2. Content type: `application/json` (`x-www-form-urlencoded` is not supported
-   by the webhook library)
+2. Content type: `application/json` (`x-www-form-urlencoded` is unsupported by the webhook library)
 3. Secret: the `argocd_webhook_secret` value from SOPS
 4. Events: *Pushes* (or "Let me select individual events")
 
-Rotating the secret: set the new value in SOPS (`argocd_webhook_secret`), apply
-this unit, then paste the same value into the GitHub webhook. The API server
-picks up the secret change automatically (no pod restart).
+Rotate: set the new SOPS value (`argocd_webhook_secret`), apply this unit, paste the same value into the GitHub webhook; the API server picks it up automatically (no pod restart).
 
-Note: the committed `platform` Application and the `apps`/`pdeu` ApplicationSets
-also refresh instantly on pushes to their repos (the API-server webhook matches
-on `repoURL`), so a new `platform/<name>/` folder is picked up right away. Only
-new directories under `apps/` (the ApplicationSet git generator) wait for the
-3-minute poll — the ApplicationSet controller exposes a separate webhook server
-that would need its own hostname + HTTPRoute, which is not set up.
+The committed `platform` Application and `apps`/`pdeu` ApplicationSets also refresh instantly on pushes (the API-server webhook matches `repoURL`), so a new `platform/<name>/` folder is picked up right away. Only new `apps/` directories (ApplicationSet git generator) wait for the 3-minute poll; the ApplicationSet controller's separate webhook server would need its own hostname + HTTPRoute, not set up.
 
-### **Component namespaces and bootstrap Secrets**
+### Component namespaces and bootstrap Secrets
 
-Terraform owns the namespaces and Secrets that must exist before ArgoCD (or
-before a chart that reads them) can run: a from-scratch bootstrap applies this
-unit before ArgoCD exists, so an ArgoCD-owned namespace would fail the apply.
+Terraform owns namespaces/Secrets needed before ArgoCD (or a chart reading them) runs; a from-scratch bootstrap applies this unit before ArgoCD exists, so an ArgoCD-owned namespace would fail.
 
-- `openbao` — namespace + the `openbao-oidc` Secret (the OpenBaoCluster self-init reads its client credentials via dataFrom).
-- `headlamp` — namespace + the `headlamp-oidc` Secret
-  (`OIDC_CLIENT_ID`/`_CLIENT_SECRET`/`_ISSUER_URL`/`_SCOPES`, client secret from
-  SOPS) that the Headlamp chart reads via `config.oidc.externalSecret`. See
-  [`platform/headlamp`](../../platform/headlamp/README.md).
-- `k8s-monitoring`, `arc-systems`, `arc-runners`, `observability` (+ its
-  Grafana Secrets and the `pve-exporter-config` Proxmox API tokens).
+- `openbao` — namespace + `openbao-oidc` Secret (OpenBaoCluster self-init reads credentials via dataFrom).
+- `headlamp` — namespace + `headlamp-oidc` Secret (`OIDC_CLIENT_ID`/`_CLIENT_SECRET`/`_ISSUER_URL`/`_SCOPES`, client secret from SOPS) read via `config.oidc.externalSecret`; see [`platform/headlamp`](../../platform/headlamp/README.md).
+- `k8s-monitoring`, `arc-systems`, `arc-runners`, `observability` (+ Grafana Secrets and `pve-exporter-config` Proxmox API tokens).
 
-### **cert-manager + external-dns secrets**
+### cert-manager + external-dns secrets
 
-Secrets (kept out of git as SOPS-encrypted values in the shared
-`../secrets.sops.yaml`).
+SOPS-encrypted values in `../secrets.sops.yaml`.
 
-The ArgoCD `platform` Application and the `apps`/`pdeu`/`tenants`
-**ApplicationSets** are NOT managed here, they live in the separate
-[`../argocd-config`](../argocd-config/README.md) unit that
-runs after ArgoCD is up (otherwise the argocd provider couldn't connect during a
-from-scratch apply).
-
-Everything else (`network/gateway.yaml`, LB-IPAM pool, L2 policy, the
-cert-manager/external-dns Helm `Application`s, ArgoCD's HTTPRoute) is defined in
-Git (`platform/`, `apps/`) and synced by ArgoCD.
+The `platform` Application and `apps`/`pdeu`/`tenants` **ApplicationSets** live in [`../argocd-config`](../argocd-config/README.md), after ArgoCD is up. Everything else (`network/gateway.yaml`, LB-IPAM pool, L2 policy, cert-manager/external-dns Helm `Application`s, ArgoCD's HTTPRoute) is in Git (`platform/`, `apps/`) and synced by ArgoCD.
 
 ## Usage
 
-Managed by **Terragrunt** (see [`../README.md`](../README.md)). All inputs
-(incl. secret-derived ones) are resolved in `../env.hcl`; the raw secrets live
-in the shared SOPS-encrypted `../secrets.sops.yaml` (decode with
-`sops --decrypt ../secrets.sops.yaml`).
+Managed by **Terragrunt** (see [`../README.md`](../README.md)). Inputs resolve in `../env.hcl`; raw secrets live in `../secrets.sops.yaml` (decode: `sops --decrypt ../secrets.sops.yaml`). The kubernetes/helm providers read `../cluster/artifacts/kubeconfig` via `env.hcl`; **no `KUBECONFIG` export is needed**.
 
-The kubernetes/helm providers read the cluster connection directly from the
-kubeconfig the cluster unit generates (`../cluster/artifacts/kubeconfig`), so
-**no `KUBECONFIG` env export is needed**. Terragrunt resolves it via env.hcl.
-
-The ArgoCD admin password is defined once, as **plaintext** in SOPS
-(`argocd_admin_password`). A one-way bcrypt of it is set
-on the chart's `configs.secret.argocdServerAdminPassword`, so ArgoCD's `admin`
-password is pre-determined and matches the SOPS plaintext. The argocd provider
-in `../argocd-config` authenticates with that same plaintext.
+The admin password is defined once, **plaintext** in SOPS (`argocd_admin_password`); its bcrypt on `configs.secret.argocdServerAdminPassword` matches, and the argocd provider in `../argocd-config` uses the same plaintext.
 
 One-time prerequisites:
 
-1. Push the repo (with `platform/` + `apps/`) to the git remote ArgoCD clones.
-   Public repo → no creds; private → set `github_pat`.
-2. Create a Cloudflare API token (Zone.Zone read + Zone.DNS edit) and set
-   `cloudflare_api_token` in `infra/secrets.sops.yaml`.
+1. Push the repo (with `platform/` + `apps/`) to the git remote ArgoCD clones. Public repo → no creds; private → set `github_pat`.
+2. Create a Cloudflare API token (Zone.Zone read + Zone.DNS edit) and set `cloudflare_api_token` in `infra/secrets.sops.yaml`.
 3. Confirm `192.168.0.200-219` is free on the LAN (outside the router DHCP pool).
 
 Apply order (cluster first):
@@ -149,27 +70,13 @@ terragrunt apply --all     # cluster -> viewer-kubeconfig, addons (this unit) ->
 # or this unit alone:  cd infra/addons && terragrunt apply
 ```
 
-Once ArgoCD is up, `cd ../argocd-config && terragrunt apply` (or `--all`)
-creates the `platform` Application and the ApplicationSets, and ArgoCD syncs:
-
-- the `platform` Application applies the per-component Application manifests
-  only (it is an app-of-apps); each of those applies its Helm chart
-  (cert-manager, external-dns, spegel, longhorn, ...) plus the companion
-  manifests in its folder, one app per component.
-- `apps` ApplicationSet syncs `apps/` (ArgoCD's HTTPRoute →
-  `argocd.icaninto.space`).
-- Cert-manager issues the Talos cert (DNS-01, ~1 min) and external-dns creates
-the direct-access LAN records; public hostnames are published by windrunner's
-external-dns to `213.255.219.230` (the windrunner Envoy Gateway public edge).
+Once ArgoCD is up, `cd ../argocd-config && terragrunt apply` (or `--all`) creates the `platform` Application and ApplicationSets; ArgoCD syncs `platform/` (one app per component: chart + companion manifests) and `apps/`. Cert-manager issues the Talos cert (DNS-01, ~1 min); external-dns creates direct-access LAN records (public hostnames: windrunner's external-dns → `213.255.219.230`, its Envoy Gateway edge).
 
 ## Add a new app
 
-1. Create `apps/<app>/` in the repo with your manifests (or an ArgoCD
-   `Application` that points at a Helm chart, like `platform/
-   external-dns/application.yaml` does).
-2. Push. The `apps` ApplicationSet picks it up automatically.
-3. For a public hostname: add an `HTTPRoute` (external-dns creates the DNS
-   record) and a cert-manager annotation for TLS.
+1. Create `apps/<app>/` with manifests (or an ArgoCD `Application` pointing at a Helm chart, like `platform/external-dns/application.yaml`).
+2. Push; the `apps` ApplicationSet picks it up automatically.
+3. Public hostname: add an `HTTPRoute` (external-dns creates the DNS record) and a cert-manager annotation for TLS.
 
 ## Verify
 

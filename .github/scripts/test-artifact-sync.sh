@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Asserts root.hcl hook wiring + script key-set vs the local_sensitive_file filenames + credentials_dir, then a live PUT/GET round-trip under a disposable test prefix (keys idempotent, no delete).
-# The offline assertions always run (CI has no age key); only the round-trip skips, mirroring terragrunt-validate.sh.
+# Asserts root.hcl hook wiring, key-set and credentials_dir, then a live PUT/GET round-trip.
+# Offline assertions always run; the round-trip skips without an age key (like terragrunt-validate.sh).
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/../.." && pwd)"

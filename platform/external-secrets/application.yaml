@@ -1,5 +1,4 @@
-# Controller SA pinned to `external-secrets` (chart default `external-secrets-external-secrets`): stable identity;
-# consumer stores authenticate as their own SAs.
+# Controller SA pinned to `external-secrets` (chart default `external-secrets-external-secrets`): stable identity; consumer stores use their own SAs.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -24,8 +23,7 @@ spec:
             enabled: true
           grafanaDashboard:
             enabled: true
-          # 14d (2026-10-18..2026-11-01): mem p95 89.9Mi, peak 90.3Mi -> 128Mi/192Mi; request = p95
-          # rounded up to 64Mi (32Mi floor), limit = max(1.5x request, 1.25x peak); CPU requests only.
+          # Sizing 2026-10-18..2026-11-01 (14d): mem p95 89.9Mi, peak 90.3Mi -> 128Mi/192Mi; req = p95, limit = max(1.5x req, 1.25x peak); CPU requests only.
           resources:
             requests:
               cpu: 10m
@@ -56,8 +54,8 @@ spec:
                   - port: 8200
                     protocol: TCP
           webhook:
-            # 14d (2026-12-18..2027-01-01): mem p95 132.7Mi, peak 135.3Mi -> 192Mi/288Mi; request = p95
-            # rounded up to 64Mi (32Mi floor), limit = max(1.5x request, 1.25x peak); CPU requests only.
+            # Sizing 2026-12-18..2027-01-01 (14d): mem p95 132.7Mi, peak 135.3Mi -> 192Mi/288Mi;
+            # req = p95, limit = max(1.5x req, 1.25x peak); CPU requests only.
             resources:
               requests:
                 cpu: 10m
@@ -77,9 +75,8 @@ spec:
                     - port: 53
                       protocol: TCP
           certController:
-            # 2026-11-29 (11:53..12:12, v2.15.0 pod): mem p95 189.3Mi, peak 189.4Mi -> 192Mi/288Mi; 14d
-            # pre-rollout baseline p95 74.4Mi. request = p95 rounded up to 64Mi (32Mi floor),
-            # limit = max(1.5x request, 1.25x peak); CPU requests only.
+            # Sizing 2026-11-29 (11:53..12:12, v2.15.0 pod): mem p95 189.3Mi, peak 189.4Mi -> 192Mi/288Mi (14d baseline p95 74.4Mi);
+            # req = p95, limit = max(1.5x req, 1.25x peak).
             resources:
               requests:
                 cpu: 10m

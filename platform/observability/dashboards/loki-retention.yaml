@@ -1,6 +1,4 @@
-# Loki chart 7.7.0 dashboard loki-retention.json (vendored). Job matchers are broadened from the
-# chart's distributed jobs (...-read/-write/ingester) to $namespace/loki, the SingleBinary
-# ServiceMonitor job; the CR variable overrides pin datasource, cluster and namespace.
+# Loki chart 7.7.0 dashboard (vendored); job matchers broadened to $namespace/loki (SingleBinary ServiceMonitor).
 # Loki 3.6 exposes TSDB retention metrics under the boltdb_shipper prefix.
 ---
 apiVersion: v1

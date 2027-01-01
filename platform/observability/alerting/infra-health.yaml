@@ -155,7 +155,7 @@ spec:
       title: Velero backup stale
       condition: threshold
       for: 1h
-      # Alerting on no data: a vanished series means Velero is dead or never succeeded — silence is the failure mode this rule exists to catch.
+      # Alerting on no data: a vanished series means Velero is dead or never succeeded.
       noDataState: Alerting
       execErrState: Alerting
       annotations:

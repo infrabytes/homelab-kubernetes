@@ -1,6 +1,5 @@
-# The gated apps' HTTPRoutes and Envoy SecurityPolicies reference the authentik-server Service
-# from their own namespaces for extAuth and the exempt /outpost.goauthentik.io flow path. Gateway
-# API requires the target namespace to accept that kind of reference.
+# Gated apps' HTTPRoutes/SecurityPolicies reference authentik-server from their own namespaces for extAuth and the exempt
+# /outpost.goauthentik.io path; Gateway API requires this grant.
 apiVersion: gateway.networking.k8s.io/v1beta1
 kind: ReferenceGrant
 metadata:

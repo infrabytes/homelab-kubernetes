@@ -4,12 +4,8 @@ metadata:
   name: argocd
   namespace: argocd
   annotations:
-    # A controller value other than "dns-controller" opts the object out of
-    # external-dns; the prefix moved to external-dns.kubernetes.io/ in v0.22,
-    # which ignores the legacy external-dns.alpha.kubernetes.io key.
-    # Served publicly via the windrunner Envoy Gateway (Cloudflare record points at the
-    # public edge); Talos external-dns must not republish this record as the cluster's
-    # RFC1918 gateway IP.
+    # Non-"dns-controller" opts out of external-dns (the prefix moved to external-dns.kubernetes.io/ in v0.22);
+    # served via windrunner's public Envoy Gateway so Talos external-dns does not publish the RFC1918 IP.
     external-dns.kubernetes.io/controller: "manual-dns"
 spec:
   parentRefs:
@@ -18,8 +14,7 @@ spec:
       name: homelab
       namespace: gateway
       sectionName: https
-    # Serves traffic forwarded by the windrunner Envoy Gateway (TLS terminated there,
-    # plain HTTP with original Host header from the LAN).
+    # Windrunner Envoy Gateway forwards plain HTTP with the original Host header from the LAN.
     - group: gateway.networking.k8s.io
       kind: Gateway
       name: homelab

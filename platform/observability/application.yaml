@@ -1,5 +1,4 @@
-# Grafana CRs, dashboards, alerting and the PG cluster behind them; the operator, Loki and VictoriaMetrics are
-# separate Applications in this folder.
+# Grafana CRs, dashboards, alerting and the PG cluster; operator, Loki and VictoriaMetrics are separate Applications in this folder.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:

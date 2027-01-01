@@ -1,11 +1,5 @@
-# Everything inside OpenBao that the OpenBaoCluster self-init does not own:
-# policies, Kubernetes-auth and OIDC roles, kv-v2 mounts and secret data.
-# Self-init owns the auth-mount configuration itself (oidc discovery/creds,
-# kubernetes host) — TF only writes resources *under* those mounts, so a
-# fresh cluster needs no imports.
-#
-# Idempotency vs. self-init: self-init created the `openbao-admin` policy and
-# the `sso-admin`/`sso-user` roles; TF does not re-manage those.
+# Everything inside OpenBao not owned by self-init: policies, roles, mounts, secret data.
+# Self-init owns auth-mount config (no imports needed) and the openbao-admin policy + sso-* roles.
 
 provider "vault" {
   address = var.bao_address
@@ -21,16 +15,13 @@ provider "vault" {
 }
 
 locals {
-  # OIDC roles register the LAN and CLI redirect URIs (verbatim from the
-  # retired postStart script).
+  # OIDC redirect URIs: LAN UI + CLI.
   oidc_redirect_uris = [
     "https://bao.icaninto.space/ui/vault/auth/oidc/oidc/callback",
     "http://localhost:8250/oidc/callback",
   ]
 
-  # Platform consumers: namespace → SecretStore SA → read-scoped path.
-  # ns is the namespace the store's ServiceAccount lives in (not always the
-  # map key: the memory-rightsize store is the second alert-triage store).
+  # ESO consumers: SA, namespace, read path (ns is not always the map key).
   consumers = {
     arc-runners      = { sa = "arc-runners-eso", ns = "arc-runners", path = "arc-runner-auth" }
     tailscale        = { sa = "tailscale-eso", ns = "tailscale", path = "tailscale-operator" }
@@ -40,22 +31,16 @@ locals {
     alert-triage     = { sa = "alert-triage-eso", ns = "alert-triage", path = "alert-triage" }
     memory-rightsize = { sa = "memory-rightsize-eso", ns = "alert-triage", path = "memory-rightsize" }
     cheat-sh         = { sa = "cheat-sh-eso", ns = "cheat-sh", path = "cheat-sh" }
-    # ClusterSecretStore openbao-foodie (platform/external-secrets): the SA
-    # lives in external-secrets, not in the foodie namespace.
+    # SA lives in external-secrets, not the foodie namespace.
     foodie = { sa = "foodie-eso", ns = "external-secrets", path = "foodie" }
   }
 }
-
-# ---------------------------------------------------------------------------
-# Policies
-# ---------------------------------------------------------------------------
 
 resource "vault_policy" "consumer_eso" {
   for_each = local.consumers
   name     = "eso-${each.key}"
 
-  # Read-only on one secret path under the shared mount, plus the sys/mounts
-  # read ESO's store validation (mount type/version check) needs.
+  # One secret path plus sys/mounts read for ESO store validation.
   policy = <<-EOT
     path "secret/data/${each.value.path}" {
       capabilities = ["read", "list"]
@@ -73,7 +58,7 @@ resource "vault_policy" "tenant" {
   for_each = { for t in var.tenants : t.tenant => t }
   name     = "${each.key}-tenant"
 
-  # Full control of the tenant's own mount (verbatim from the retired postStart).
+  # Full control of the tenant's own mount.
   policy = <<-EOT
     path "${each.key}/data/*" {
       capabilities = ["create", "read", "update", "delete", "list"]
@@ -116,10 +101,6 @@ resource "vault_policy" "tenant_eso" {
   EOT
 }
 
-# ---------------------------------------------------------------------------
-# kv-v2 mounts: the shared platform mount + one per tenant
-# ---------------------------------------------------------------------------
-
 resource "vault_mount" "secret" {
   path        = "secret"
   type        = "kv"
@@ -135,25 +116,16 @@ resource "vault_mount" "tenant" {
   description = "Tenant mount for ${each.key}"
 }
 
-# ---------------------------------------------------------------------------
-# Secret data (values from SOPS)
-# ---------------------------------------------------------------------------
-
 resource "vault_kv_secret_v2" "consumer" {
   for_each = var.kv_secrets
   mount    = each.value.mount == "secret" ? vault_mount.secret.path : vault_mount.tenant[each.value.mount].path
   name     = each.key
 
-  # Write-only: secret values stay out of tfstate and plan output. The version
-  # is derived from the SOPS data, so a rotation rewrites the record without a
-  # manual bump (vault provider >= 5; out-of-band edits are no longer detected).
+  # Write-only: values stay out of state; version derives from SOPS data so rotations rewrite
+  # (vault provider ≥ 5; out-of-band edits are not detected).
   data_json_wo         = jsonencode(each.value.data)
   data_json_wo_version = parseint(substr(sha256(jsonencode(each.value.data)), 0, 8), 16)
 }
-
-# ---------------------------------------------------------------------------
-# Kubernetes-auth roles (ESO consumers + tenant stores)
-# ---------------------------------------------------------------------------
 
 resource "vault_kubernetes_auth_backend_role" "consumer_eso" {
   for_each                         = local.consumers
@@ -175,12 +147,8 @@ resource "vault_kubernetes_auth_backend_role" "tenant_eso" {
   token_ttl                        = 3600
 }
 
-# Break-glass admin path: exec into a pod and log in with its own SA token
-# (kubectl exec -n openbao openbao-0 -- bao login -method=kubernetes
-# role=openbao-admin). This is what the old postStart used; it keeps an
-# authenticated admin session available even when the gateway or Authentik
-# are down. The role existed pre-cutover; the TF create is the first write
-# after it (self-init does not manage kubernetes-auth roles).
+# Break-glass admin: kubectl exec -n openbao openbao-0 -- bao login -method=kubernetes role=openbao-admin.
+# Works when the gateway or Authentik is down; self-init does not manage this role.
 resource "vault_kubernetes_auth_backend_role" "openbao_admin" {
   backend                          = "kubernetes"
   role_name                        = "openbao-admin"
@@ -190,14 +158,7 @@ resource "vault_kubernetes_auth_backend_role" "openbao_admin" {
   token_ttl                        = 3600
 }
 
-# ---------------------------------------------------------------------------
-# OIDC roles for tenant SSO (one per tenant with GitHub logins)
-# ---------------------------------------------------------------------------
-
-# One role per tenant whose members carry at least one GitHub login; a tenant
-# without logins gets no role (mirrors the old postStart delete). The logins
-# come from tenants.json `members[].user` and bind the Authentik username
-# (`preferred_username`, the same string as the GitHub login).
+# One OIDC role per tenant with at least one GitHub login; binds preferred_username.
 locals {
   tenant_sso = {
     for t in var.tenants : t.tenant => {
@@ -207,16 +168,9 @@ locals {
   }
 }
 
-# vault_generic_endpoint instead of vault_jwt_auth_backend_role: the provider
-# resource has no callback_mode field, and the value has to be written
-# explicitly — role writes merge, so an omitted key leaves whatever the path
-# already holds. Switched in place: terraform import
-# 'vault_generic_endpoint.tenant_sso["<tenant>"]' auth/oidc/role/sso-<tenant>
-# (one-time per tenant, done at cutover).
-#
-# client, not direct: direct mode requires a client_nonce on auth_url that the
-# Web UI never sends, so the OIDC login form 400s ("Invalid role").
-# ignore_absent_fields: role reads return server defaults and leftover keys, so the full read-back never matches data_json.
+# vault_generic_endpoint: provider lacks callback_mode, and role writes merge (omitted keys persist).
+# client mode required: direct needs a client_nonce the Web UI never sends (400).
+# ignore_absent_fields: read-back returns server defaults/leftovers that never match data_json.
 resource "vault_generic_endpoint" "tenant_sso" {
   for_each             = local.tenant_sso
   path                 = "auth/oidc/role/sso-${each.key}"

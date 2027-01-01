@@ -1,6 +1,6 @@
 ---
-# The Gateway authorizes each request against the backend identity, so only an identity rule to the
-# Authentik server pods gets Headlamp's discovery and token requests through (a plain NetworkPolicy 403s).
+# Gateway authorizes each request against the backend identity, so only an identity rule to the Authentik server pods gets
+# Headlamp's discovery and token requests through (a plain NetworkPolicy 403s).
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:

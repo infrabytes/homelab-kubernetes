@@ -1,10 +1,8 @@
 locals {
-  # Families the Cilium chart dashboards read. The Cilium ServiceMonitors keep
-  # only these (see cilium.tf): a blanket cilium_.* would add ~1.9K series that
-  # no dashboard references. The endpoint-regeneration buckets (576 series for
-  # one panel) are dropped like port-distribution was.
+  # Families the Cilium dashboards read; a blanket cilium_.* would add ~1.9K unused series.
+  # The endpoint-regeneration buckets (576 series for one panel) are dropped like port-distribution.
   cilium_dashboard_families = [
-    # Source of the dashboards' cluster variable (label_values(cilium_version, cluster)).
+    # Source of the dashboards' cluster variable.
     "cilium_version",
     "cilium_agent_api_process_time_seconds_count",
     "cilium_agent_api_process_time_seconds_sum",
@@ -59,8 +57,7 @@ locals {
   ]
   talos_factory_url = "https://factory.talos.dev"
 
-  # ISO artifact base name; the Image Factory URL uses this exact filename:
-  #   .../image/<schematic_id>/<version>/<image_name>.iso
+  # Image Factory URL uses this exact filename: .../image/<schematic_id>/<version>/<image_name>.iso
   talos_iso_name = var.talos_iso_name != "" ? var.talos_iso_name : "metal-${var.talos_arch}"
 
   talos_system_extensions = var.enable_qemu_guest_agent ? concat(var.talos_system_extensions, ["siderolabs/qemu-guest-agent"]) : var.talos_system_extensions
@@ -89,9 +86,7 @@ locals {
       role         = v.role
       hostname     = v.hostname
       install_disk = v.install_disk
-      # The installer image must match the node's own schematic (extensions),
-      # not the static base scheme; otherwise a fresh reinstall would silently
-      # drop extensions like Longhorn's iscsi-tools.
+      # Must match the node's schematic or a reinstall drops extensions (e.g. iscsi-tools).
       install_img  = "factory.talos.dev/installer/${talos_image_factory_schematic.node[k].id}:${var.talos_version}"
       ipv4_address = v.ipv4_address
       ipv4_prefix  = v.ipv4_prefix
@@ -100,9 +95,7 @@ locals {
       mac_address  = v.mac_address
       node_labels  = v.node_labels
       node_taints  = v.node_taints
-      # Single controlplane: no drain (nothing to evict, and a drain can
-      # block the upgrade when the cluster is degraded). Workers drain for
-      # graceful pod eviction (Longhorn safety).
+      # Single controlplane does not drain (a drain can block degraded upgrades); workers drain for Longhorn safety.
       drain_on_upgrade = v.drain_on_upgrade
     }
   }

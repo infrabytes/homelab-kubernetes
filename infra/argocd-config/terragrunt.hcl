@@ -10,8 +10,7 @@ dependencies {
   paths = ["../addons"]
 }
 
-# ArgoCD may still be starting right after addons installs it; retry transient
-# provider connection failures.
+# ArgoCD may still be starting after addons; retry transient connection failures.
 errors {
   retry "argo_not_ready" {
     retryable_errors = [

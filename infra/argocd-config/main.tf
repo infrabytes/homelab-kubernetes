@@ -51,10 +51,6 @@ resource "argocd_application_set" "bootstrap" {
   }
 }
 
-# ---------------------------------------------------------------------------
-# foodie: private recipe-agent app repo; CreateNamespace owns the namespace
-# so the project stays namespaced-only (openbao-foodie secrets, PR #842).
-# ---------------------------------------------------------------------------
 resource "argocd_project" "foodie" {
   metadata {
     name      = "foodie"
@@ -85,10 +81,7 @@ resource "argocd_project" "foodie" {
       kind  = "RoleBinding"
     }
 
-    # ArgoCD validates the CreateNamespace sync task against the project's
-    # cluster-scoped whitelist; without this the foodie namespace creation is
-    # denied ("resource :Namespace is not permitted in project foodie").
-    # Kind-scoped only — no other cluster-scoped resource is permitted.
+    # CreateNamespace sync is validated against the cluster-scoped whitelist; Namespace only.
     cluster_resource_whitelist {
       group = ""
       kind  = "Namespace"
@@ -140,8 +133,7 @@ resource "argocd_application_set" "foodie" {
                 storeName = "openbao-foodie"
                 storeKind = "ClusterSecretStore"
               }
-              # Initial estimate (2026-12-30), no Grafana history yet; re-derive
-              # from the p95 window after two weeks. No CPU limit (convention).
+              # Initial estimate (2026-12-30); re-derive from p95 after two weeks. No CPU limit.
               agent = {
                 resources = {
                   requests = { cpu = "100m", memory = "256Mi" }

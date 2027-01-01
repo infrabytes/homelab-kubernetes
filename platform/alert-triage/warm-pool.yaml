@@ -1,5 +1,4 @@
-# Supplies the template reference SandboxClaim requires (warmPoolRef is mandatory) while
-# holding no idle pods: every claim cold-starts from SandboxTemplate/alert-triage.
+# Supplies the template reference SandboxClaim requires (warmPoolRef is mandatory) while holding no idle pods.
 apiVersion: extensions.agents.x-k8s.io/v1beta1
 kind: SandboxWarmPool
 metadata:

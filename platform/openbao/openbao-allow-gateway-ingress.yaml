@@ -1,8 +1,6 @@
 ---
-# The operator's NetworkPolicy cannot match the standalone Envoy Gateway proxy
-# pods by namespace; without this CNP the Gateway -> 8200 path
-# (bao.icaninto.space) is dropped. Everything else is spec.network in
-# openbaocluster.yaml.
+# The operator's NetworkPolicy cannot match the standalone Envoy Gateway proxy pods; without this CNP the Gateway -> 8200 path
+# is dropped. Everything else is spec.network in openbaocluster.yaml.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:

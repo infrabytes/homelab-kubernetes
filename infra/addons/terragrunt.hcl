@@ -10,10 +10,7 @@ dependencies {
   paths = ["../cluster"]
 }
 
-# `dependencies` only guarantees ordering, not readiness: right after cluster
-# bootstrap the controlplane reboots into its cluster config, so the API
-# endpoint can be momentarily unreachable. Retry the whole apply until it
-# accepts connections.
+# dependencies does not wait for readiness: the controlplane reboots after bootstrap.
 errors {
   retry "cluster_not_ready" {
     retryable_errors = [

@@ -1,6 +1,5 @@
 ---
-# Supplemental NetworkPolicy: allow the Alloy metrics scrape (chart ServiceMonitors target 9300).
-# The chart ships no network policies, so this is the only metrics allow beside the gateway one.
+# Supplemental NetworkPolicy for the Alloy scrape (chart ServiceMonitors target 9300); the chart ships no network policies.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

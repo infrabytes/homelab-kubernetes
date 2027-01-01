@@ -1,5 +1,4 @@
-# Five sandbox runs at a time, across all three agents (triage, memory rightsize, breaking
-# change); the extra slot covers a superseded analysis that has not aged out yet.
+# Five sandbox runs at a time across the three agents; the extra slot covers a superseded analysis not yet aged out.
 apiVersion: v1
 kind: ResourceQuota
 metadata:

@@ -16,13 +16,9 @@ spec:
         deploymentMode: SingleBinary
         loki:
           auth_enabled: false
-          # No fsGroup: the NAS export squashes all clients to 65534 (the volume
-          # root stays 65534/0777 no matter what), so kubelet's fsGroup chown can
-          # never match and it re-walks all ~90k files of this 40Gi NFS volume on
-          # EVERY start (~30-60min in ContainerCreating). With fsGroup unset,
-          # kubelet skips ownership management entirely; Loki still writes because
-          # the squash makes every client the effective owner. Chart default is
-          # OnRootMismatch, which could never work for the same reason.
+          # No fsGroup: the NAS export squashes all clients to 65534, so kubelet's fsGroup chown never matches and re-walks
+          # ~90k files on every start (~30-60min ContainerCreating); unset skips ownership management and Loki still writes
+          # (chart default OnRootMismatch can never work).
           podSecurityContext:
             fsGroup: null
             fsGroupChangePolicy: null

@@ -1,5 +1,4 @@
-# Chart source: grafana/grafana-mcp is deprecated and pins mcp-grafana 0.8.2 (no
-# --server-auth-token/--disable-api); grafana-community is its maintained continuation.
+# Chart source: grafana/grafana-mcp is deprecated and pins mcp-grafana 0.8.2 (no --server-auth-token/--disable-api); grafana-community is the continuation.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -20,11 +19,9 @@ spec:
               name: grafana-mcp-credentials
               key: grafana-token
 
-          # Caller auth on /mcp (401 without Bearer <server-token>); /healthz stays open.
-          # Pin the chart to the Terraform-owned secret: with serverAuth.token left at its
-          # default ("") the chart renders its own randomly generated Secret and a second
-          # MCP_GRAFANA_SERVER_TOKEN env entry ahead of any envValueFrom one, and the first
-          # entry wins — the SOPS token then stops working (chart 0.29.0, 2026-10-25).
+          # Caller auth on /mcp (401 without Bearer <server-token>); /healthz stays open. Pin serverAuth.tokenSecret to the Terraform secret:
+          # with serverAuth.token left default (""), the chart renders its own random Secret and an MCP_GRAFANA_SERVER_TOKEN env
+          # entry ahead of envValueFrom, and the first entry wins.
           serverAuth:
             tokenSecret:
               name: grafana-mcp-credentials
@@ -54,8 +51,7 @@ spec:
             - --disable-api
             - --usage-stats=disabled
 
-          # No probe overrides: an override deep-merges with the 0.38.0 defaults into
-          # two handler types in one probe, which the API rejects.
+          # No probe overrides: an override deep-merges with the 0.38.0 defaults into two handler types in one probe, which the API rejects.
 
           # New component (2026-10-18): initial estimate; re-measure after two weeks.
           resources:

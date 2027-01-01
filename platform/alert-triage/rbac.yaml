@@ -1,5 +1,4 @@
-# The Sensor's only write: creating one SandboxClaim per firing notification batch.
-# Namespaced Role — nothing outside alert-triage is reachable with this identity.
+# The Sensor's only write: one SandboxClaim per firing batch; namespaced Role.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
@@ -24,8 +23,7 @@ subjects:
     name: alert-triage-sensor
     namespace: alert-triage
 ---
-# The triage agent reads the cluster (pods, events, logs, workloads) and nothing else:
-# the aggregated view role from platform/cluster-viewer/rbac.yaml.
+# Triage agent reads the cluster (pods, events, logs, workloads) and nothing else via the aggregated view role (platform/cluster-viewer/rbac.yaml).
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
@@ -39,10 +37,8 @@ subjects:
     name: alert-triage-agent
     namespace: alert-triage
 ---
-# ArgoCD Applications, for the memory digest ("what was deployed right before the alert")
-# and for the agent's own RCA. The aggregated cluster-viewer role does not cover the
-# argoproj.io CRDs, so this is granted explicitly, read-only and only in the argocd
-# namespace — the binding crosses namespaces because ArgoCD owns that namespace.
+# ArgoCD Applications for the memory digest and RCA: the aggregated role covers no argoproj.io CRDs.
+# Read-only in argocd only (cross-namespace because ArgoCD owns it).
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
@@ -67,8 +63,7 @@ subjects:
     name: alert-triage-agent
     namespace: alert-triage
 ---
-# The breaking-change-analysis workflow runs on the ARC runner inside the cluster: it creates one claim
-# per held PR, reads the report out of the sandbox log and deletes the claim again.
+# Workflow runs on the ARC runner: creates one claim per held PR, reads the report from the sandbox log, deletes the claim.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:

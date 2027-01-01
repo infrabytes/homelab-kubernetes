@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Syncs kubeconfig/talosconfig/viewer-kubeconfig and the two rendered inline manifests with the shared S3 bucket (Terragrunt hooks): real files live in the machine-invariant CREDENTIALS_DIR (state stores these filenames — a checkout path differs per machine/Atlantis workspace and plans creates everywhere else); artifacts/ holds symlinks the script manages.
-# A download 404 is a cache miss (exit 0): apply regenerates, after_hook re-uploads. Credentials come from sops and reach curl via a stdin config (-K -), never argv, never echoed; silent on success, errors to stderr, no `set -x`.
+# Syncs credential artifacts + rendered inline manifests with the shared S3 bucket (Terragrunt hooks).
+# 404 is a cache miss (exit 0); credentials reach curl via stdin config, never argv. Silent on success.
 set -euo pipefail
 
 BUCKET="homelab-kubernetes"
@@ -37,7 +37,7 @@ curl_s3() {
 }
 
 adopt_and_link() {
-  # Orphan legacy files move up (canonical wins when both exist); artifacts/ becomes symlinks so kubectl/provider paths keep working.
+  # Orphan legacy files move up; artifacts/ becomes symlinks for kubectl/provider paths.
   local name="$1"
   local link="${artifacts_dir}/${name}"
   local canonical="${credentials_dir}/${name}"

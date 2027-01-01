@@ -1,7 +1,5 @@
-# OpenBao cluster: lifecycle is owned by the kubebao operator
-# (platform/openbao-operator) via the OpenBaoCluster CR in this folder.
-# In-Bao configuration (auth, policies, roles, mounts, secret data) is
-# Terraform: infra/openbao-config (Atlantis applies).
+# OpenBao cluster: lifecycle by the kubebao operator (platform/openbao-operator) via the OpenBaoCluster CR;
+# in-Bao config (auth, policies, roles, mounts, secret data) is Terraform (infra/openbao-config).
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:

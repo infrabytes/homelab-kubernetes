@@ -14,9 +14,8 @@ spec:
         values: |
           spegel:
             containerdRegistryConfigPath: /etc/cri/conf.d/hosts
-          # Sizing baseline 2026-08-27..09-10 (Grafana Cloud, 13d22h): memory request = p95
-          # rounded up to 64Mi (32Mi floor), limit = max(1.5x request, 1.25x peak); CPU requests only.
-          # Overrides the chart default (128Mi request = limit).
+          # Sizing 2026-08-27..09-10 (Grafana Cloud, 13d22h): req = p95 -> 64Mi, limit = max(1.5x req, 1.25x peak);
+          # overrides the chart default (128Mi req = limit).
           resources:
             requests:
               cpu: 20m

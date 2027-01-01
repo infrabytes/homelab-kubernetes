@@ -1,8 +1,5 @@
-# Hand-authored policy dashboard: endpoint enforcement status, policies per
-# namespace, namespaces without a policy (KSM kube_networkpolicy_*) and
-# allowed-vs-denied flows (Hubble). Moved here from infra/grafana-cloud-config so
-# the local instance renders it; its DS_PROM placeholder is substituted with the
-# victoriametrics uid (the Cloud copy had the managed Prometheus uid).
+# Hand-authored policy dashboard: enforcement status, policies per namespace, namespaces without policy and allowed-vs-denied
+# flows (Hubble). DS_PROM is substituted with the victoriametrics uid.
 apiVersion: v1
 kind: ConfigMap
 metadata:

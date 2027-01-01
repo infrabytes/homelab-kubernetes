@@ -1,10 +1,5 @@
-# ConfigMap mounted at /etc/triage in every triage Sandbox. `opencode-go` is a pi built-in
-# provider (OPENCODE_API_KEY from Secret), so no models.json is needed: the model catalog
-# follows the pi pin.
-#
-# The run's stdout is its state store: gate.mjs reads `triage-record` / `triage-skip` lines
-# back from Loki (this namespace's stream) to suppress flapping alerts and to build the
-# memory digest, so keep those lines one-line and keep their field names stable.
+# ConfigMap mounted at /etc/triage in every triage Sandbox; `opencode-go` is a pi built-in provider, so no models.json is needed.
+# Run stdout is the state store: gate.mjs reads `triage-record`/`triage-skip` lines from Loki; keep them one-line and stable.
 apiVersion: v1
 kind: ConfigMap
 metadata:

@@ -1,5 +1,4 @@
-# The provider downloads the URL itself: PVE's download-url first does a
-# metadata HEAD that dies at LWP's 180s timeout on cold Image Factory builds.
+# Provider downloads the URL itself: PVE's download-url HEAD times out on cold Image Factory builds.
 resource "proxmox_virtual_environment_file" "node_iso" {
   for_each = var.nodes
 
@@ -24,8 +23,7 @@ resource "proxmox_virtual_environment_vm" "node" {
   node_name = each.value.proxmox_node
   vm_id     = each.value.vm_id
 
-  # Talos-on-Proxmox baseline (see Sidero docs):
-  # BIOS ovmf (UEFI), machine q35, CPU host, VirtIO SCSI, 4MB EFI disk.
+  # Talos-on-Proxmox baseline (Sidero docs): UEFI/ovmf, q35, VirtIO SCSI, 4MB EFI disk.
   machine = "q35"
   bios    = "ovmf"
   on_boot = true
@@ -51,7 +49,7 @@ resource "proxmox_virtual_environment_vm" "node" {
     ssd          = var.disk_ssd
   }
 
-  # Dedicated Longhorn storage disk (per-node, on local-lvm thin pool).
+  # Dedicated Longhorn storage disk (per-node).
   dynamic "disk" {
     for_each = each.value.longhorn_disk_size > 0 ? [each.value] : []
 
@@ -66,8 +64,7 @@ resource "proxmox_virtual_environment_vm" "node" {
     }
   }
 
-  # Dedicated swap disk (per-node, on local-lvm thin pool). Talos provisions
-  # the entire disk as an encrypted swap volume (SwapVolumeConfig).
+  # Dedicated swap disk; Talos uses the whole disk as encrypted swap.
   dynamic "disk" {
     for_each = each.value.swap_disk_size > 0 ? [each.value] : []
 

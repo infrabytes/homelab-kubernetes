@@ -1,5 +1,4 @@
-# ARC metrics endpoints, enabled by the controller chart's `metrics:` values; the
-# relabelings below map the scrape job and the listener's `name` label to what dashboard 25015 expects.
+# ARC metrics endpoints (chart `metrics:`); relabelings map the scrape job and listener `name` to what dashboard 25015 expects.
 ---
 apiVersion: monitoring.coreos.com/v1
 kind: PodMonitor

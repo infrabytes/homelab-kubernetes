@@ -1,15 +1,11 @@
-# Webhook intake for Grafana notifications. ClusterIP only — the contact point posts to
-# grafana-alerts-eventsource-svc.alert-triage.svc.cluster.local:12000/grafana and nothing
-# outside the cluster can reach it. The bearer token comes from the Terraform-owned
-# alert-triage-webhook Secret (SOPS: alert_triage_webhook_token).
+# Grafana webhook intake (ClusterIP only); bearer token from the Terraform-owned alert-triage-webhook Secret (SOPS: alert_triage_webhook_token).
 apiVersion: argoproj.io/v1alpha1
 kind: EventSource
 metadata:
   name: grafana-alerts
   namespace: alert-triage
 spec:
-  # Both the EventSource and the Sensor default to an EventBus named "default"; ours is
-  # named explicitly (see event-bus.yaml).
+  # Both CRs default to a bus named "default"; ours is named explicitly (see event-bus.yaml).
   eventBusName: alert-triage-bus
   # Required for <name>-eventsource-svc to be created at all.
   service:

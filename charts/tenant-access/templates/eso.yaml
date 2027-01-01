@@ -13,8 +13,7 @@ spec:
   provider:
     openBao:
       server: https://openbao-public.openbao.svc:8200
-      # The operator-generated in-cluster CA; the Secret is copied into this
-      # namespace by the one-time runbook step (platform/openbao README).
+      # Operator CA, copied here by the one-time runbook step (platform/openbao README).
       caProvider:
         type: Secret
         name: openbao-tls-ca

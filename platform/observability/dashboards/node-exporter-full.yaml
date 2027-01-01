@@ -1,5 +1,5 @@
 # Grafana 1860 "Node Exporter Full", vendored verbatim from https://grafana.com/api/dashboards/1860/revisions/45/download
-# (revision 45, fetched 2026-09-17, sha256 184c6b7409f306da75525d7772f71945b10cea23ad16b5d78c4698ea0ea51986); kept upstream-unchanged so a re-vendor shows a reviewable diff.
+# (rev 45, fetched 2026-09-17, sha256 184c6b7409f306da75525d7772f71945b10cea23ad16b5d78c4698ea0ea51986); kept upstream-unchanged so a re-vendor diffs cleanly.
 ---
 apiVersion: v1
 kind: ConfigMap

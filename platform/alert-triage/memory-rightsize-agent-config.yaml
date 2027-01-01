@@ -1,5 +1,4 @@
-# ConfigMap mounted at /etc/rightsize. gate.mjs reads the `rightsize-record` lines of this
-# file's output back from Loki, so those lines must stay one-line and stable.
+# ConfigMap mounted at /etc/rightsize; gate.mjs reads the `rightsize-record` lines back from Loki, so keep them one-line and stable.
 apiVersion: v1
 kind: ConfigMap
 metadata:

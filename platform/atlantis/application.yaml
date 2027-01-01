@@ -13,20 +13,17 @@ spec:
       releaseName: atlantis
       values: |
         orgAllowlist: github.com/infrabytes/homelab-kubernetes
-        # v0.49.0 images ship no terraform/tofu binary, so these are what make the
-        # server start and every project plan. The version must match
-        # atlantis.yaml's terraform_version; it also drives Atlantis's own copy
-        # (/atlantis-data/bin/tofu<version>), which the terragrunt workflow never uses.
+        # v0.49.0 images ship no tofu binary. defaultTFVersion must match atlantis.yaml's terraform_version (also drives Atlantis's own copy).
         defaultTFDistribution: opentofu
         defaultTFVersion: "1.13.14"
         atlantisUrl: https://atlantis.icaninto.space
         service:
           type: NodePort
           nodePort: 30414
-        # The chart's default Ingress has no class, never gets an address, and keeps the app Progressing.
+        # Chart's default Ingress has no class and never gets an address.
         ingress:
           enabled: false
-        # ArgoCD never runs `helm test`, so the unsized bats hook Pod is not worth rendering.
+        # ArgoCD never runs `helm test`; skip the unsized bats hook Pod.
         test:
           enabled: false
         # Secret keys staged by ansible/windrunner-k3s.yml: GitHub user/token/webhook secret, API secret, SOPS age key.
@@ -46,15 +43,11 @@ spec:
             - id: github.com/infrabytes/homelab-kubernetes
               allowed_overrides: [workflow, apply_requirements]
               allow_custom_workflows: true
-        # PATH-injected toolchain: terragrunt (workflow), sops (env.hcl), kubectl
-        # (converge local-exec), tofu. tofu has to sit here under its plain name
-        # because terragrunt resolves the binary as `tofu` from PATH: Atlantis's
-        # own download is named `tofu<version>`, which terragrunt never looks for.
+        # PATH-injected toolchain: terragrunt, sops, kubectl, tofu. tofu must sit under its plain name because terragrunt resolves `tofu` from PATH.
         initConfig:
           enabled: true
           image: alpine:3.25
-          # The four binaries total 305MiB; the chart's 300Mi default evicts the pod
-          # ("Usage of EmptyDir volume init-shared-path exceeds the limit 300Mi").
+          # Four binaries total 305MiB; the chart's 300Mi default evicts the pod.
           sizeLimit: 512Mi
           script: |
             #!/bin/sh
@@ -70,7 +63,7 @@ spec:
               "https://github.com/opentofu/opentofu/releases/download/v${TOFU_VERSION}/tofu_${TOFU_VERSION}_linux_amd64.zip"
             unzip -qo /tmp/tofu.zip tofu -d "$INIT_SHARED_DIR"
             chmod 755 "$INIT_SHARED_DIR/terragrunt" "$INIT_SHARED_DIR/sops" "$INIT_SHARED_DIR/kubectl" "$INIT_SHARED_DIR/tofu"
-        # Sizing: one docker stats sample (604MiB RSS, 2026-10-23); the host kept no history for a p95, so the 2Gi limit is headroom for tofu/terragrunt peaks, not a derivation.
+        # Sizing: one docker stats sample (604MiB RSS, 2026-10-23); no p95 history, so 2Gi is headroom for tofu/terragrunt peaks.
         resources:
           requests:
             cpu: 50m
@@ -81,10 +74,8 @@ spec:
           enabled: true
           dataStorage: 5Gi
           storageClassName: local-path
-        # The credential home Terragrunt writes/reads (kubeconfig, talosconfig,
-        # viewer-kubeconfig and the inline manifests) must survive pod rolls, or
-        # every restart re-plans those local_sensitive_file resources as creates.
-        # The bucket sync in infra/scripts/sync-artifacts.sh still heals a fresh PVC.
+        # Credential home for Terragrunt's artifacts; must survive pod rolls or every restart replans local_sensitive_file resources
+        # (sync-artifacts.sh heals a fresh PVC).
         extraManifests:
           - apiVersion: v1
             kind: PersistentVolumeClaim

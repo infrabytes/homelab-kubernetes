@@ -1,8 +1,4 @@
-# Docs: https://github.com/terraform-linters/tflint
-#       https://github.com/terraform-linters/tflint-ruleset-terraform
-#
-# Run:              tflint --recursive
-# With fixes:       tflint --recursive --fix
+# tflint --recursive [--fix]; docs: https://github.com/terraform-linters/tflint
 
 plugin "terraform" {
   enabled = true

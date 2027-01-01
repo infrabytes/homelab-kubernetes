@@ -1,7 +1,4 @@
-# cf2cnp is already reachable from cluster and world (chart CNP, L3/L4). Adding
-# an HTTP rule makes its requests L7-visible to Hubble, which is what the
-# L7-by-workload dashboard needs; matching every path keeps today's traffic
-# allowed.
+# cf2cnp is already L3/L4 reachable (chart CNP); an HTTP rule makes its requests L7-visible to Hubble for the L7-by-workload dashboard, matching every path.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:

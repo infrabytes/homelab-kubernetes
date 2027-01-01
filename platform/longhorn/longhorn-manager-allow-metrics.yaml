@@ -1,15 +1,7 @@
 ---
-# Supplemental NetworkPolicy: allow the Alloy metrics scrape of longhorn-manager.
-#
-# Longhorn's chart ships internal default-deny network policies
-# (`networkPolicies.restrictInternalTraffic`, default true) that only allow
-# same-namespace traffic to longhorn-manager. The chart hardcodes that ingress
-# allow-list with no value to extend it, and this cluster's monitoring scrapes
-# from the k8s-monitoring namespace (longhorn's ServiceMonitor targets the
-# manager port, 9500). k8s NetworkPolicies union, so this narrow allow
-# supplements the chart's policies instead of replacing them. If you'd rather
-# not hold this here, the chart-side alternative is
-# `networkPolicies.restrictInternalTraffic: false` (drops the protection).
+# Supplemental NetworkPolicy: the chart's internal default-deny (`networkPolicies.restrictInternalTraffic`) hardcodes a
+# same-namespace ingress allow-list, while monitoring scrapes manager port 9500 from k8s-monitoring; NetworkPolicies union.
+# Chart-side alternative: networkPolicies.restrictInternalTraffic: false (drops the protection).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

@@ -1,7 +1,4 @@
-# monitoring.coreos.com CRDs installed via the prometheus-operator-crds Helm
-# chart (Renovate-tracked via targetRevision). Required by the
-# k8s-monitoring chart's prometheusOperatorObjects feature in
-# platform/k8s-monitoring.
+# monitoring.coreos.com CRDs via the prometheus-operator-crds chart; required by k8s-monitoring's prometheusOperatorObjects feature.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:

@@ -1,7 +1,6 @@
-# Datasource provisioning file, mounted by the Grafana CR at /etc/grafana/provisioning/datasources
-# because the GrafanaDatasource CRD cannot express correlations. Provisioning runs only at pod
-# start; the reloader.stakater.com/auto annotation on the Grafana CR rolls it on change. Keep
-# name/uid stable - provisioning upserts by name and dashboards reference the uids.
+# Mounted by the Grafana CR at /etc/grafana/provisioning/datasources (the GrafanaDatasource CRD cannot express correlations);
+# provisioning runs only at pod start, so the reloader annotation rolls on change.
+# Keep name/uid stable: provisioning upserts by name and dashboards reference the uids.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -19,14 +18,10 @@ data:
         isDefault: true
         jsonData:
           httpMethod: POST
-        # One correlation per metric: field = the metric name (value-field name); links
-        # render in the Explore graph tooltip (pin on a point) only - Explore 13 has no
-        # Prometheus table section, its raw instant view shows none, and dashboard
-        # panels do not render them either on 13.1.3 (probed 2026-10-17, including the
-        # CNPG chart dashboard). Dashboards that want log links in cells use fieldConfig
-        # data links instead: see dashboards/debug-workloads.yaml. `pod` is Loki
-        # structured metadata (post-selector filter). A missing description panics the
-        # parser; $$ escapes provisioning's $VAR expansion.
+        # One correlation per metric: field = the metric name (value-field name); links render only in the Explore graph tooltip on Grafana 13.1.3
+        # (no table section, panels don't render them) - dashboards wanting log links in cells use fieldConfig data links
+        # (dashboards/debug-workloads.yaml).
+        # `pod` is Loki structured metadata (post-selector filter). A missing description panics the parser; $$ escapes provisioning's $VAR expansion.
         correlations:
           - targetUID: loki
             label: Pod logs
@@ -109,12 +104,8 @@ data:
               target:
                 expr: '{namespace="$${__field.labels.namespace}", source="kubernetes-events"}'
                 queryType: range
-          # --- 2026-10 expansion, same `{namespace} | pod="..."` pattern as above. ---
-          # Tiers chosen against the dashboard-metric inventory (every field is queried
-          # by a deployed dashboard AND allowlisted in k8s-monitoring includeMetrics).
-          # Pod-level k8s workloads: terminated/waiting complete the pod_status_phase
-          # coverage; cfs-throttled and network errors/drops are the cAdvisor allowlist
-          # metrics the Views dashboards read.
+          # 2026-10 expansion, same `{namespace} | pod="..."` pattern. Every field is queried by a deployed dashboard
+          # and allowlisted in k8s-monitoring includeMetrics.
           - targetUID: loki
             label: Pod logs
             description: Loki logs for this pod
@@ -187,8 +178,7 @@ data:
               target:
                 expr: '{namespace="$${__field.labels.namespace}"} | pod="$${__field.labels.pod}"'
                 queryType: range
-          # Talos node level: `{node=...}` matches the syslog stream label set by the
-          # k8s-monitoring chart's talos loki.process pipeline (platform/k8s-monitoring).
+          # Talos node level: `{node=...}` matches the syslog stream label set by k8s-monitoring's talos loki.process pipeline.
           - targetUID: loki
             label: Talos node service logs
             description: Node service logs for this Talos node
@@ -270,8 +260,7 @@ data:
               target:
                 expr: '{node="$${__field.labels.instance}"}'
                 queryType: range
-          # Cilium agent pods: all cilium_* agent metrics carry k8s_app plus the
-          # reporting agent pod; the agent's logs live in kube-system.
+          # Cilium agent pods: cilium_* agent metrics carry k8s_app plus the reporting pod; logs live in kube-system.
           - targetUID: loki
             label: Cilium agent logs
             description: Cilium agent logs for this reporting agent pod
@@ -317,8 +306,7 @@ data:
               target:
                 expr: '{namespace="kube-system"} | pod="$${__field.labels.pod}"'
                 queryType: range
-          # CloudNativePG instance pods: namespace+pod are real matchers on the cnpg_
-          # exporter metrics.
+          # CloudNativePG pods: namespace+pod are real matchers on the cnpg_ exporter metrics.
           - targetUID: loki
             label: CNPG pod logs
             description: Postgres instance pod logs
@@ -355,13 +343,9 @@ data:
               target:
                 expr: '{namespace="$${__field.labels.namespace}"} | pod="$${__field.labels.pod}"'
                 queryType: range
-          # External cross-tool pilot: links render on ANY victoriametrics result field
-          # named `namespace`, so it appears in the label `namespace` table columns of
-          # network-policies, CloudNativePG and external-secrets dashboards (their only
-          # table panels). The ArgoCD dashboard itself has no table panels, so the link
-          # cannot show there - it only surfaces on other dashboards' namespace columns.
-          # targetUID is provisioned but unused for external correlations (schema keeps
-          # it required); delete this block if the link misleads more than it helps.
+          # External cross-tool pilot: links render on any victoriametrics result field named `namespace` (table columns of
+          # network-policies/CNPG/external-secrets; ArgoCD has no table panels). targetUID is provisioned but unused;
+          # delete this block if the link misleads more than it helps.
           - targetUID: loki
             label: Open in ArgoCD
             description: ArgoCD apps filtered to this namespace

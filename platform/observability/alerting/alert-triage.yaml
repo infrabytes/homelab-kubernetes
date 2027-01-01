@@ -1,6 +1,5 @@
-# Both sandbox pipelines are fire-and-forget (pod logs only), so a broken npm install, model
-# call, MCP connection, push or Discord post would otherwise fail silently. entrypoint.sh
-# prints `triage-failed:` / `rightsize-failed:` on every failure path; this rule surfaces them.
+# Both sandbox pipelines are fire-and-forget (pod logs only), so failures would be silent; entrypoint.sh prints
+# `triage-failed:`/`rightsize-failed:` and this rule surfaces them.
 apiVersion: grafana.integreatly.org/v1beta1
 kind: GrafanaAlertRuleGroup
 metadata:

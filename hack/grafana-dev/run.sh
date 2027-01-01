@@ -69,8 +69,7 @@ yaml.safe_dump({"apiVersion": 1, "datasources": doc["datasources"]}, sys.stdout,
 PY
 rm -f "$generated/datasources-prod.yaml"
 
-# allowUiUpdates: the loop is edit-in-UI then export, so provisioned dashboards
-# must stay saveable; Grafana re-reads a file only when its content changed.
+# allowUiUpdates: edit in the UI then export; Grafana reloads on file change.
 cat > "$generated/provisioning/dashboards/dashboards.yaml" <<'YAML'
 apiVersion: 1
 providers:
@@ -105,7 +104,7 @@ start_forward loki svc/loki "$loki_port" 3100
 wait_for_port "$vm_port"
 wait_for_port "$loki_port"
 
-# --network host so the container reaches the host-loopback forwards; anonymous Admin (loopback-only sandbox).
+# --network host to reach host-loopback forwards; anonymous Admin (loopback-only sandbox).
 docker run -d --name "$container" --network host \
   -v "$generated/provisioning:/etc/grafana/provisioning:ro" \
   -v "$generated/dashboards:/var/lib/grafana/dashboards:ro" \

@@ -1,7 +1,6 @@
 ---
-# Metrics scrapes: the k8s-monitoring Alloy reads the controller (chart ServiceMonitor) and
-# the EventSource/Sensor/EventBus adaptors. All four expose the same container port, 7777;
-# without this the namespace-level default-deny closes it.
+# Metrics scrapes by k8s-monitoring Alloy: controller + EventSource/Sensor/EventBus adaptors, all on container port 7777;
+# the namespace default-deny closes it otherwise.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

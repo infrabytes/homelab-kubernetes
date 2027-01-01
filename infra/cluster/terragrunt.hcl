@@ -6,10 +6,7 @@ locals {
   env = read_terragrunt_config(find_in_parent_folders("env.hcl"))
 }
 
-# Serialize applies: in-place node upgrades (cordon+drain -> reboot) must not
-# run in parallel: workers would take every Longhorn replica down at once,
-# controlplanes would risk etcd quorum. -parallelism=1 applies one resource
-# at a time: controlplanes first (module depends_on), then workers one by one.
+# Serialize applies: parallel node upgrades would drop all Longhorn replicas or risk etcd quorum.
 terraform {
   extra_arguments "serialize_apply" {
     commands  = ["apply"]

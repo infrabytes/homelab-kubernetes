@@ -1,7 +1,5 @@
 ---
-# Standalone Envoy Gateway proxy pods (labels discovered from the running
-# Envoy deployment) reach Authentik on port 9000; the old Cilium host-network
-# ingress/remote-node identities are gone after the gateway switch.
+# Standalone Envoy Gateway proxy pods (labels from the running Envoy deployment) reach Authentik on port 9000.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
